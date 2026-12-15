@@ -16,6 +16,16 @@ Status key: **[done]** in v0.1.0 · **[todo]** planned.
 7. **Mobile companion (429)** is the only exception to laptop-only: off by default, owner PIN, home Wi-Fi only, never the internet.
 8. **Licences.** Mark non-commercial models (MusicGen, AudioLDM) clearly in the UI.
 
+## 0a. Anti-Ultron safety rules (mandatory, never editable by the AI)
+1. Never copies, installs or spreads itself anywhere; runs only on the owner's laptop (and devices the owner pairs with a PIN).
+2. Self-Improve only with owner approval, in a safe copy, with tests and rollback.
+3. Kill switch, failsafe, Golden Copy, privacy guard and these rules are outside the AI's reach.
+4. Agents can't create new agents or programs without approval; worker count and run time are capped.
+5. Only touches the owner's own files and devices, from an allow-list; never attacks or accesses other systems or AIs.
+6. No hidden actions: honest answers, confidence labels, everything logged; weekly audit report (455).
+7. Goals and rules are set by the owner; the AI can't change its own goals or safety rules.
+8. Add-ons and agents are isolated from each other and from the core.
+
 ## 0b. Public edition rules (mandatory for any version sold or shared)
 1. **No face recognition.** Never identify who a person is, never build face databases, never scrape faces. Face *detection* for blur/fix tools is allowed.
 2. **Owner login uses Windows Hello.** The app only receives yes/no and never sees, stores or processes face data.
@@ -105,6 +115,9 @@ Setup wizard (drive choice, hardware-based models, helper downloads); chat and f
 **Privacy & safety (391–405):** 391 encrypted project vault · 392 secure delete · 393 output watermarking · 394 ★ content credentials ("AI-made" in file data) · 395 personal data detector before export · 396 face/number-plate auto-blur on export · 397 parental controls · 398 app lock on idle · 399 model download integrity check · 400 offline-only switch per project · 401 privacy report · 402 backup encryption · 403 safe-mode start (no add-ons) · 404 permission prompts for any file access · 405 audit trail for Self-Improve
 **Performance (406–420):** 406 smart model unloading · 407 pre-warm favourite models · 408 quantisation picker · 409 CPU+GPU split tuning · 410 thermal-aware speed · 411 battery mode · 412 background priority · 413 result caching · 414 parallel jobs when memory allows · 415 download manager with resume · 416 model storage deduplication · 417 compressed outputs archive · 418 fast preview renders · 419 auto NVENC/CPU encoding · 420 tips after each benchmark
 **Accessibility & comfort (421–432):** 421 voice-only mode · 422 read-aloud answers · 423 large text & high contrast · 424 dyslexia-friendly font · 425 colour-blind-safe palettes · 426 simple mode · 427 pro mode · 428 local wake word · 429 mobile companion over home Wi-Fi (OFF by default, owner PIN, home network only, never internet) · 430 focus timer · 431 daily inspiration screen · 432 achievement badges
+
+**Jarvis Mode (433–455):** 433 gesture control via webcam (local) · 434 photo to 3D site model · 435 design simulator (sun/shade, drainage, plant growth) · 436 odds & risk calculator (what-if simulations) · 437 "Mark" version system for projects · 438 material & colour configurator · 439 spoken status updates & daily briefing · 440 personality slider (formal ↔ witty) · 441 custom named protocols (one-word macros) · 442 dictation anywhere in Windows · 443 live voice translation (local) · 444 wellbeing reminders (breaks, posture; not medical) · 445 laptop vitals warnings · 446 research mode (off by default, asks before every web search) · 447 laptop guard (lock + log access attempts) · 448 video briefing from recordings you give it · 449 agent squad command view · 450 mini HUD overlay · 451 fast learning from documents you give it · 452 Self-Improve with approval · 453 capped agent squad (max workers, timeouts) · 454 move between your own devices (portable SSD, PIN-paired PC) · 455 weekly anti-Ultron audit report
+**Good-Ultron features, rebuilt safely (456–475):** 456 speed-learner from chosen folders · 457 big-picture goal planner · 458 weakness finder for your own plans/designs/apps · 459 strategy "what if" simulator · 460 self-diagnosis · 461 self-healing setup from the Golden Copy (with approval) · 462 crash-proof state saving · 463 hardware upgrade advisor · 464 content factory (capped batch, stoppable) · 465 specialist agents that can't spawn agents · 466 shared per-project agent memory (wipeable) · 467 split heavy jobs with your own second PC (PIN, home network) · 468 charismatic narrator persona · 469 speech & pitch coach · 470 debate opponent · 471 adaptive settings learned on this laptop · 472 situation report screen · 473 opt-in topic brief (off by default, asks before going online) · 474 simplified engineering simulator (structures, slopes, water, wind) · 475 evolving skills via approved add-ons only
 
 ## 5. Definition of done (every feature)
 Works in Basic and Full where relevant · has presets · has a clear error message for every failure · is covered by an automated test · works in Guest Mode only if allowed · passes the privacy scan · is documented in TIPS.md.
