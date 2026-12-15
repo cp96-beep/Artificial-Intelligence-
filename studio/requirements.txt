@@ -1,0 +1,12 @@
+# Core (always installed)
+ollama
+requests
+pillow
+numpy
+pandas
+openpyxl
+pypdf
+python-docx
+matplotlib
+imageio-ffmpeg
+pyttsx3

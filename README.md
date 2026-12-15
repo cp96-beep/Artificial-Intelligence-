@@ -1,0 +1,61 @@
+# Local AI Studio
+
+A private AI studio that runs **completely on your own Windows laptop**. No accounts, no subscriptions,
+and nothing you make is uploaded anywhere.
+
+| Area | What it does |
+|---|---|
+| **Chat & analysis** | Chat with a local AI. Ask questions about PDFs, Word, Excel and CSV files, and make charts |
+| **Coding agent** | Works like Claude Code: builds new apps from a description, edits your projects, runs and fixes code (Aider + VS Code Continue agent) |
+| **Stories & automation** | Story writer, audiobooks, and **idea → script → pictures/AI clips → narration → captions → finished video** |
+| **Image AI & editing** | Text-to-image (SDXL / SD 1.5), AI restyle, background remover, **AI upscaling (Real-ESRGAN)**, thumbnail maker, quick adjustments |
+| **Video AI & editing** | Wan 2.2 text/picture-to-video, **1080p**, **5 s or 10 s clips**, **long continuous videos made of small parts**, 60 fps smoothing, AI upscale to 1080p/4K, trim, join, crossfades, music, speed, reframe for Shorts |
+| **Voice AI** | Natural AI voices (Kokoro), **voice cloning** (Chatterbox), speech-to-text, **word-highlight captions**, voice effects and clean-up |
+| **Music & sound effects** | MusicGen background music (looped to any length) and AudioLDM sound effects |
+| **Manage** | Model manager, disk usage, cleanup, **offline/online switch**, one-click update |
+
+## Install
+
+1. Get the files: download **LocalAIStudio-Setup.exe** or the ZIP from this repo's *Releases* or *Actions*
+   page, or clone the repo with Git (cloning lets you use one-click updates).
+2. Run **START HERE - Setup Local AI.bat**, or the installer, which starts it for you.
+3. **Choose the drive** to keep the AI on (it needs about 60 GB for everything). Then answer Y/N to each step.
+   The wizard checks your hardware and recommends models that fit it.
+
+Desktop shortcuts: **Local AI Studio**, **Chat with Local AI**, **Local Coding Agent**,
+**Image and Video AI (ComfyUI)**, **Local AI (Browser)** and **Local AI Internet Switch**.
+
+## Privacy
+
+- **Offline mode (default):** Windows Firewall blocks every AI program (Ollama, all AI Python
+  environments, Open WebUI) from the internet. They can still talk to each other on the laptop.
+- **Internet Switch:** turn the internet on only when you want new models or updates. Then switch it back.
+- **Laptop-only servers:** all AI servers listen on `127.0.0.1` only, so other devices on your Wi-Fi can't reach them.
+- **No telemetry:** turned off for Hugging Face libraries, Aider, VS Code, Continue and Open WebUI.
+- **No cloud models:** Ollama "cloud" models (which would send text online) are refused by the studio.
+- **Everything stays in your AI folder:** your creations are saved in `<your drive>\LocalAI\outputs`.
+
+## Hardware guide
+
+| Feature | Minimum | Good |
+|---|---|---|
+| Chat, analysis, stories | 8 GB RAM | 16 GB+ RAM |
+| Coding agent | 16 GB RAM | 32 GB RAM or a 16 GB GPU |
+| Images | 4 GB NVIDIA GPU or CPU (slow) | 8 GB+ NVIDIA |
+| Video (Wan 2.2) | 8 GB NVIDIA + 16 GB RAM | 12-16 GB+ NVIDIA |
+| Voice cloning, music | CPU (slow) | NVIDIA GPU |
+
+## Licences to know (if you earn money from your creations)
+
+- **Fine for commercial use:** Wan 2.2 video (Apache 2.0), SDXL (OpenRAIL++), Kokoro voices (Apache 2.0)
+  and Chatterbox voice cloning (MIT).
+- **Non-commercial only:** MusicGen and AudioLDM. Use royalty-free music in monetized videos.
+- **Voice cloning:** only clone your own voice, or a voice you have permission to use.
+
+## Building
+
+GitHub Actions checks every push: Python compiles, the PowerShell syntax is valid, and a smoke test passes.
+It then builds `LocalAIStudio-Setup.exe` and a ZIP (see *Actions* → latest run → *Artifacts*).
+Push a tag such as `v1.0.0` to publish a Release.
+
+See **docs/TIPS.md** for how to get the best results.

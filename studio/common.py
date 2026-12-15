@@ -1,0 +1,712 @@
+"""Shared helpers for Local AI Studio: settings, prompts, Ollama, ComfyUI, voice, FFmpeg."""
+import json
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+from pathlib import Path
+
+ROOT = Path(os.environ.get("LOCALAI_HOME", Path.home() / "LocalAI"))
+OUTPUTS = ROOT / "outputs"
+SETTINGS_FILE = ROOT / "settings.json"
+
+DEFAULTS = {
+    "chat_model": "llama3.2:3b",
+    "comfy_url": "http://127.0.0.1:8188",
+    "comfy_flags": "",
+    "voice": "af_heart",
+    "voice_speed": 1.0,
+}
+
+STUDIO_DIR = Path(__file__).resolve().parent
+
+NEGATIVE = "blurry, low quality, distorted, deformed, extra fingers, watermark, text, signature, ugly"
+
+
+# ------------------------------------------------------------------ settings
+def settings():
+    data = dict(DEFAULTS)
+    try:
+        data.update(json.loads(SETTINGS_FILE.read_text(encoding="utf-8-sig")))
+    except Exception:
+        pass
+    return data
+
+
+def save_setting(key, value):
+    data = settings()
+    data[key] = value
+    ROOT.mkdir(parents=True, exist_ok=True)
+    SETTINGS_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
+# ------------------------------------------------------------------ privacy
+def offline():
+    """Offline mode is ON unless the user switched the internet on with the Internet Switch."""
+    return bool(settings().get("offline", True))
+
+
+def apply_privacy_env():
+    """No telemetry, ever. In offline mode AI libraries are also forbidden from going online."""
+    os.environ.setdefault("HF_HOME", str(ROOT / "hf-cache"))
+    os.environ.setdefault("U2NET_HOME", str(ROOT / "u2net"))
+    for k in ("DO_NOT_TRACK", "HF_HUB_DISABLE_TELEMETRY", "SCARF_NO_ANALYTICS", "DISABLE_TELEMETRY"):
+        os.environ[k] = "1"
+    os.environ["ANONYMIZED_TELEMETRY"] = "False"
+    if offline():
+        os.environ["HF_HUB_OFFLINE"] = "1"
+        os.environ["TRANSFORMERS_OFFLINE"] = "1"
+    else:
+        os.environ.pop("HF_HUB_OFFLINE", None)
+        os.environ.pop("TRANSFORMERS_OFFLINE", None)
+
+
+def is_cloud_model(name):
+    """Ollama 'cloud' models run on Ollama's servers - your text would leave the laptop."""
+    return "cloud" in (name or "").lower()
+
+
+def check_local_model(name):
+    if is_cloud_model(name):
+        raise RuntimeError(f"'{name}' is an online cloud model - it sends your text to the internet. "
+                           "Pick a local model in Settings.")
+
+
+apply_privacy_env()
+
+
+def new_output_dir(kind, name=""):
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    safe = re.sub(r"[^A-Za-z0-9 _-]", "", name)[:40].strip().replace(" ", "_")
+    path = OUTPUTS / kind / (f"{stamp}_{safe}" if safe else stamp)
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+# ------------------------------------------------------------------ console input
+def header(text):
+    print("\n" + "=" * 60)
+    print("  " + text)
+    print("=" * 60)
+
+
+def ask(prompt, default=None):
+    hint = f" [{default}]" if default not in (None, "") else ""
+    value = input(f"  > {prompt}{hint}: ").strip()
+    return value if value else ("" if default is None else str(default))
+
+
+def ask_int(prompt, default, lo=1, hi=10000):
+    while True:
+        value = ask(prompt, default)
+        try:
+            n = int(value)
+            if lo <= n <= hi:
+                return n
+        except ValueError:
+            pass
+        print(f"    Please type a number from {lo} to {hi}.")
+
+
+def ask_float(prompt, default):
+    while True:
+        try:
+            return float(ask(prompt, default))
+        except ValueError:
+            print("    Please type a number, e.g. 1.5")
+
+
+def yes(prompt, default="y"):
+    return ask(prompt + " (y/n)", default).lower().startswith("y")
+
+
+def ask_path(prompt, must_exist=True):
+    """Ask for a file path. Tip for users: drag a file into the window to paste its path."""
+    while True:
+        raw = ask(prompt + " (drag the file here)")
+        if not raw:
+            return None
+        path = Path(raw.strip().strip('"').strip("'"))
+        if not must_exist or path.exists():
+            return path
+        print("    File not found, try again (or press Enter to cancel).")
+
+
+def choose(title, options, default=1):
+    print(f"\n  {title}")
+    for i, opt in enumerate(options, 1):
+        print(f"    {i}) {opt}")
+    return ask_int("Pick", default, 1, len(options)) - 1
+
+
+def open_file(path):
+    try:
+        if sys.platform.startswith("win"):
+            os.startfile(str(path))  # noqa
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", str(path)])
+        else:
+            subprocess.Popen(["xdg-open", str(path)])
+    except Exception:
+        pass
+
+
+def pause():
+    input("\n  Press Enter to continue...")
+
+
+# ------------------------------------------------------------------ Ollama (text AI)
+def ollama_ok():
+    try:
+        import requests
+        requests.get("http://localhost:11434/api/tags", timeout=3)
+        return True
+    except Exception:
+        return False
+
+
+def list_models():
+    import ollama
+    res = ollama.list()
+    items = res.get("models", []) if isinstance(res, dict) else getattr(res, "models", [])
+    names = []
+    for m in items:
+        name = m.get("model") or m.get("name") if isinstance(m, dict) else (getattr(m, "model", None) or getattr(m, "name", None))
+        if name:
+            names.append(name)
+    return names
+
+
+def llm(prompt, system=None, model=None, stream=True, history=None):
+    """Ask the local AI. Prints the answer live when stream=True and returns the full text."""
+    import ollama
+    model = model or settings()["chat_model"]
+    check_local_model(model)
+    messages = []
+    if system:
+        messages.append({"role": "system", "content": system})
+    if history:
+        messages.extend(history)
+    messages.append({"role": "user", "content": prompt})
+    if not stream:
+        res = ollama.chat(model=model, messages=messages)
+        return res["message"]["content"]
+    text = ""
+    for chunk in ollama.chat(model=model, messages=messages, stream=True):
+        piece = chunk["message"]["content"]
+        text += piece
+        print(piece, end="", flush=True)
+    print()
+    return text
+
+
+def llm_json(prompt, system="You reply with valid JSON only.", tries=3):
+    """Ask the AI for JSON and parse it, retrying if the model makes a mistake."""
+    import ollama
+    model = settings()["chat_model"]
+    check_local_model(model)
+    last = ""
+    for _ in range(tries):
+        res = ollama.chat(model=model, format="json",
+                          messages=[{"role": "system", "content": system},
+                                    {"role": "user", "content": prompt}])
+        last = res["message"]["content"]
+        try:
+            return json.loads(last)
+        except Exception:
+            m = re.search(r"[\[{].*[\]}]", last, re.S)
+            if m:
+                try:
+                    return json.loads(m.group(0))
+                except Exception:
+                    pass
+    raise RuntimeError("The AI did not return valid JSON. Try again or use a bigger model.\n" + last[:500])
+
+
+# ------------------------------------------------------------------ FFmpeg
+def ffmpeg_exe():
+    exe = shutil.which("ffmpeg")
+    if exe:
+        return exe
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        raise RuntimeError("FFmpeg not found. Run the setup again and install FFmpeg.")
+
+
+def ffmpeg(args, cwd=None):
+    cmd = [ffmpeg_exe(), "-y", "-hide_banner", "-loglevel", "error", *[str(a) for a in args]]
+    res = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError("FFmpeg error:\n" + res.stderr[-1500:])
+
+
+def media_duration(path):
+    res = subprocess.run([ffmpeg_exe(), "-hide_banner", "-i", str(path)], capture_output=True, text=True)
+    m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", res.stderr)
+    if not m:
+        return 0.0
+    h, mi, s = m.groups()
+    return int(h) * 3600 + int(mi) * 60 + float(s)
+
+
+def has_audio(path):
+    res = subprocess.run([ffmpeg_exe(), "-hide_banner", "-i", str(path)], capture_output=True, text=True)
+    return "Audio:" in res.stderr
+
+
+def srt_time(t):
+    ms = int(round(t * 1000))
+    h, ms = divmod(ms, 3600000)
+    m, ms = divmod(ms, 60000)
+    s, ms = divmod(ms, 1000)
+    return f"{h:02}:{m:02}:{s:02},{ms:03}"
+
+
+def write_srt(entries, path):
+    """entries: list of (start, end, text)"""
+    lines = []
+    for i, (a, b, t) in enumerate(entries, 1):
+        lines += [str(i), f"{srt_time(a)} --> {srt_time(b)}", t.strip(), ""]
+    Path(path).write_text("\n".join(lines), encoding="utf-8")
+
+
+def burn_subtitles(video, srt, out, extra_audio_args=None):
+    """Burn .srt or .ass subtitles. Runs inside the subtitle folder so Windows paths don't break the filter."""
+    folder = Path(srt).parent
+    if Path(srt).suffix.lower() == ".ass":
+        vf = f"ass={Path(srt).name}"
+    else:
+        vf = f"subtitles={Path(srt).name}:force_style='FontSize=16,Outline=2,Shadow=1,MarginV=30'"
+    args = ["-i", Path(video).resolve(), "-vf", vf,
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]
+    args += extra_audio_args or ["-c:a", "copy"]
+    args.append(Path(out).resolve())
+    ffmpeg(args, cwd=folder)
+
+
+# ------------------------------------------------------------------ ComfyUI (image / video AI)
+class Comfy:
+    def __init__(self):
+        self.url = settings()["comfy_url"].rstrip("/")
+
+    def alive(self):
+        try:
+            import requests
+            requests.get(self.url + "/system_stats", timeout=3)
+            return True
+        except Exception:
+            return False
+
+    def ensure(self):
+        """Start ComfyUI in the background if it isn't running."""
+        if self.alive():
+            return True
+        comfy_dir = ROOT / "ComfyUI"
+        py = comfy_dir / "venv" / "Scripts" / "python.exe"
+        if not py.exists():
+            py = comfy_dir / "venv" / "bin" / "python"
+        if not py.exists():
+            print("  [!] ComfyUI is not installed. Run the setup and choose the image/video step.")
+            return False
+        print("  Starting ComfyUI (image/video engine) in the background - first start can take a minute...")
+        flags = settings().get("comfy_flags", "").split()
+        log = open(ROOT / "comfyui-log.txt", "a", encoding="utf-8")
+        kwargs = {}
+        if sys.platform.startswith("win"):
+            kwargs["creationflags"] = 0x08000000  # no extra window
+        subprocess.Popen([str(py), "main.py", *flags], cwd=comfy_dir, stdout=log, stderr=log, **kwargs)
+        for _ in range(180):
+            time.sleep(2)
+            if self.alive():
+                print("  [OK] ComfyUI is running.")
+                return True
+        print("  [X] ComfyUI did not start. See LocalAI\\comfyui-log.txt")
+        return False
+
+    def _options(self, node, field):
+        import requests
+        info = requests.get(f"{self.url}/object_info/{node}", timeout=20).json()
+        spec = info[node]["input"]["required"][field]
+        if isinstance(spec[0], list):
+            return spec[0]
+        if spec[0] == "COMBO":
+            return spec[1].get("options", [])
+        return []
+
+    def checkpoints(self):
+        return self._options("CheckpointLoaderSimple", "ckpt_name")
+
+    def find_file(self, node, field, contains):
+        for name in self._options(node, field):
+            if contains.lower() in name.lower():
+                return name
+        return None
+
+    def upload(self, path):
+        import requests
+        with open(path, "rb") as f:
+            r = requests.post(f"{self.url}/upload/image",
+                              files={"image": (Path(path).name, f, "image/png")},
+                              data={"overwrite": "true"}, timeout=60)
+        r.raise_for_status()
+        return r.json()["name"]
+
+    def run(self, workflow, dest):
+        """Queue a workflow, wait for it, download every output file to dest. Returns list of paths."""
+        import requests
+        dest = Path(dest)
+        dest.mkdir(parents=True, exist_ok=True)
+        r = requests.post(f"{self.url}/prompt", json={"prompt": workflow, "client_id": str(uuid.uuid4())}, timeout=60)
+        if r.status_code != 200:
+            raise RuntimeError("ComfyUI rejected the job:\n" + r.text[:1500])
+        pid = r.json()["prompt_id"]
+        start = time.time()
+        while True:
+            time.sleep(2)
+            h = requests.get(f"{self.url}/history/{pid}", timeout=30).json()
+            if pid in h:
+                job = h[pid]
+                status = job.get("status", {})
+                if status.get("status_str") == "error":
+                    raise RuntimeError("ComfyUI job failed: " + json.dumps(status.get("messages", ""))[:1500])
+                break
+            mins = int(time.time() - start) // 60
+            secs = int(time.time() - start) % 60
+            print(f"\r  Working... {mins}m {secs:02}s", end="", flush=True)
+        print()
+        files = []
+        for node_out in job.get("outputs", {}).values():
+            for value in node_out.values():
+                if not isinstance(value, list):
+                    continue
+                for item in value:
+                    if isinstance(item, dict) and "filename" in item:
+                        data = requests.get(f"{self.url}/view", params={
+                            "filename": item["filename"], "subfolder": item.get("subfolder", ""),
+                            "type": item.get("type", "output")}, timeout=300).content
+                        target = dest / item["filename"]
+                        target.write_bytes(data)
+                        files.append(target)
+        return files
+
+
+def image_workflow(ckpt, prompt, negative=NEGATIVE, width=1024, height=1024, seed=None,
+                   steps=25, cfg=7.0, denoise=1.0, input_image=None, prefix="studio"):
+    """Text-to-image, or image-to-image when input_image (an uploaded ComfyUI name) is given."""
+    seed = seed if seed is not None else random.randint(1, 2**31)
+    wf = {
+        "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": ckpt}},
+        "2": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt, "clip": ["1", 1]}},
+        "3": {"class_type": "CLIPTextEncode", "inputs": {"text": negative, "clip": ["1", 1]}},
+        "5": {"class_type": "KSampler", "inputs": {
+            "seed": seed, "steps": steps, "cfg": cfg, "sampler_name": "dpmpp_2m", "scheduler": "karras",
+            "denoise": denoise, "model": ["1", 0], "positive": ["2", 0], "negative": ["3", 0],
+            "latent_image": ["4", 0]}},
+        "6": {"class_type": "VAEDecode", "inputs": {"samples": ["5", 0], "vae": ["1", 2]}},
+        "7": {"class_type": "SaveImage", "inputs": {"images": ["6", 0], "filename_prefix": prefix}},
+    }
+    if input_image:
+        wf["8"] = {"class_type": "LoadImage", "inputs": {"image": input_image}}
+        wf["9"] = {"class_type": "ImageScale", "inputs": {"image": ["8", 0], "upscale_method": "lanczos",
+                                                          "width": width, "height": height, "crop": "center"}}
+        wf["4"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["9", 0], "vae": ["1", 2]}}
+    else:
+        wf["4"] = {"class_type": "EmptyLatentImage", "inputs": {"width": width, "height": height, "batch_size": 1}}
+    return wf
+
+
+VIDEO_NEGATIVE = ("blurry, low quality, static, still picture, worst quality, jpeg artifacts, deformed, "
+                  "disfigured, extra limbs, fused fingers, messy background, watermark, subtitles, text")
+
+# Wan 2.2 TI2V 5B: text-to-video AND image-to-video, 24 fps. Frame count must be 4n+1.
+VIDEO_FPS = 24
+FRAMES_PER_PART = 121          # 121 frames = ~5 seconds per part
+
+# generation size -> (width, height); output is then scaled to the final resolution
+VIDEO_SIZES = {
+    ("720p", "wide"): (1280, 704), ("720p", "tall"): (704, 1280),
+    ("1080p", "wide"): (1280, 704), ("1080p", "tall"): (704, 1280),            # made at 720p, upscaled
+    ("1080p-native", "wide"): (1920, 1088), ("1080p-native", "tall"): (1088, 1920),
+    ("1080p-ai", "wide"): (1280, 704), ("1080p-ai", "tall"): (704, 1280),            # made at 720p, AI upscaled
+}
+FINAL_SIZES = {("720p", "wide"): (1280, 720), ("720p", "tall"): (720, 1280),
+               ("1080p", "wide"): (1920, 1080), ("1080p", "tall"): (1080, 1920),
+               ("1080p-native", "wide"): (1920, 1080), ("1080p-native", "tall"): (1080, 1920),
+               ("1080p-ai", "wide"): (1920, 1080), ("1080p-ai", "tall"): (1080, 1920)}
+
+
+def video_models(comfy):
+    unet = comfy.find_file("UNETLoader", "unet_name", "wan2.2_ti2v")
+    clip = comfy.find_file("CLIPLoader", "clip_name", "umt5")
+    vae = comfy.find_file("VAELoader", "vae_name", "wan2.2_vae")
+    if not (unet and clip and vae):
+        raise RuntimeError("Video model files are missing. Run the setup again and download the Wan 2.2 video model.")
+    return unet, clip, vae
+
+
+def wan22_workflow(unet, clip, vae, prompt, negative=VIDEO_NEGATIVE, width=1280, height=704,
+                   frames=FRAMES_PER_PART, start_image=None, seed=None, steps=20, prefix="video"):
+    """Wan 2.2 5B. With start_image (an uploaded ComfyUI name) the clip continues from that picture.
+    Saves every frame as a PNG so clips can be chained and joined exactly."""
+    seed = seed if seed is not None else random.randint(1, 2**31)
+    latent = {"vae": ["3", 0], "width": width, "height": height, "length": frames, "batch_size": 1}
+    wf = {
+        "1": {"class_type": "UNETLoader", "inputs": {"unet_name": unet, "weight_dtype": "default"}},
+        "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": clip, "type": "wan"}},
+        "3": {"class_type": "VAELoader", "inputs": {"vae_name": vae}},
+        "4": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt, "clip": ["2", 0]}},
+        "5": {"class_type": "CLIPTextEncode", "inputs": {"text": negative, "clip": ["2", 0]}},
+        "6": {"class_type": "Wan22ImageToVideoLatent", "inputs": latent},
+        "7": {"class_type": "ModelSamplingSD3", "inputs": {"shift": 8.0, "model": ["1", 0]}},
+        "8": {"class_type": "KSampler", "inputs": {
+            "seed": seed, "steps": steps, "cfg": 5.0, "sampler_name": "uni_pc", "scheduler": "simple",
+            "denoise": 1.0, "model": ["7", 0], "positive": ["4", 0], "negative": ["5", 0],
+            "latent_image": ["6", 0]}},
+        "9": {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["3", 0]}},
+        "10": {"class_type": "SaveImage", "inputs": {"images": ["9", 0], "filename_prefix": prefix}},
+    }
+    if start_image:
+        wf["11"] = {"class_type": "LoadImage", "inputs": {"image": start_image}}
+        wf["12"] = {"class_type": "ImageScale", "inputs": {"image": ["11", 0], "upscale_method": "lanczos",
+                                                           "width": width, "height": height, "crop": "center"}}
+        latent["start_image"] = ["12", 0]
+    return wf
+
+
+def make_continuous_video(shots, out_mp4, quality="1080p", aspect="wide", start_image=None,
+                          seed=None, work_dir=None, max_seconds=None):
+    """Make one smooth video from a list of shot prompts (~5 s each).
+    Every part starts from the last frame of the part before, so the action flows on.
+    start_image: optional picture file to begin from. Returns the mp4 path."""
+    comfy = Comfy()
+    if not comfy.ensure():
+        raise RuntimeError("ComfyUI is not running.")
+    unet, clip, vae = video_models(comfy)
+    gw, gh = VIDEO_SIZES[(quality, aspect)]
+    fw, fh = FINAL_SIZES[(quality, aspect)]
+    work = Path(work_dir or Path(out_mp4).parent / (Path(out_mp4).stem + "_parts"))
+    frames_dir = work / "frames"
+    frames_dir.mkdir(parents=True, exist_ok=True)
+    seed = seed if seed is not None else random.randint(1, 2**31)
+    current = comfy.upload(start_image) if start_image else None
+    count = 0
+    for i, shot in enumerate(shots, 1):
+        print(f"\n  Part {i}/{len(shots)}: {shot[:90]}")
+        wf = wan22_workflow(unet, clip, vae, shot, width=gw, height=gh, start_image=current,
+                            seed=seed + i, prefix=f"studio_part{i:03}")
+        part_dir = work / f"part{i:03}"
+        files = sorted(f for f in comfy.run(wf, part_dir) if f.suffix.lower() == ".png")
+        if not files:
+            raise RuntimeError("No frames came back from ComfyUI.")
+        # skip the first frame of later parts - it repeats the previous part's last frame
+        for f in (files[1:] if (current and i > 1) else files):
+            shutil.copy(f, frames_dir / f"f{count:06}.png")
+            count += 1
+        current = comfy.upload(files[-1])
+        print(f"  [OK] part {i} done ({len(files) / VIDEO_FPS:.1f}s)")
+    if quality == "1080p-ai":
+        print("\n  AI upscaling every frame to 1080p (sharper - takes a while)...")
+        up_dir = work / "frames_up"
+        ai_upscale_files(sorted(frames_dir.glob("f*.png")), up_dir, fw, fh, comfy)
+        frames_dir = up_dir
+    vf = f"scale={fw}:{fh}:flags=lanczos:force_original_aspect_ratio=increase,crop={fw}:{fh}"
+    if (gw, gh) != (fw, fh) and fw > gw and quality != "1080p-ai":
+        vf += ",unsharp=5:5:0.6"          # light sharpening after upscaling
+    args = ["-framerate", VIDEO_FPS, "-i", frames_dir / "f%06d.png", "-vf", vf + ",format=yuv420p",
+            "-c:v", "libx264", "-preset", "medium", "-crf", "18"]
+    if max_seconds:
+        args += ["-t", f"{max_seconds:.2f}"]
+    ffmpeg(args + [out_mp4])
+    return Path(out_mp4)
+
+
+def pick_checkpoint(comfy):
+    ckpts = comfy.checkpoints()
+    if not ckpts:
+        raise RuntimeError("No image model found. Run the setup again and download SDXL or SD 1.5.")
+    if len(ckpts) == 1:
+        return ckpts[0]
+    return ckpts[choose("Which image model?", ckpts)]
+
+
+def image_size(ckpt, aspect):
+    """aspect: 'square', 'wide' (16:9) or 'tall' (9:16). SDXL gets bigger sizes than SD 1.5."""
+    xl = "xl" in ckpt.lower()
+    sizes = {"square": (1024, 1024) if xl else (512, 512),
+             "wide": (1344, 768) if xl else (768, 432),
+             "tall": (768, 1344) if xl else (432, 768)}
+    return sizes[aspect]
+
+
+def webp_to_mp4(webp, mp4, fps=16):
+    """Convert ComfyUI's animated WEBP into an MP4 using Pillow + FFmpeg."""
+    from PIL import Image, ImageSequence
+    frames_dir = Path(mp4).parent / (Path(mp4).stem + "_frames")
+    frames_dir.mkdir(exist_ok=True)
+    with Image.open(webp) as im:
+        for i, frame in enumerate(ImageSequence.Iterator(im)):
+            frame.convert("RGB").save(frames_dir / f"f{i:05}.png")
+    ffmpeg(["-framerate", fps, "-i", frames_dir / "f%05d.png", "-c:v", "libx264",
+            "-pix_fmt", "yuv420p", "-crf", "18", mp4])
+    shutil.rmtree(frames_dir, ignore_errors=True)
+
+
+# ------------------------------------------------------------------ Voice (text to speech)
+_kokoro = {}
+
+KOKORO_VOICES = {
+    "af_heart": "US female, warm (best)", "af_bella": "US female, bright", "af_nicole": "US female, soft",
+    "am_michael": "US male, calm", "am_fenrir": "US male, deep", "am_puck": "US male, lively",
+    "bf_emma": "UK female", "bm_george": "UK male, storyteller", "bm_fable": "UK male, narrator",
+}
+
+
+def tts(text, out_wav, voice=None, speed=None):
+    """Make speech from text. Uses Kokoro AI voice if installed, else the built-in Windows voice."""
+    voice = voice or settings()["voice"]
+    speed = speed or float(settings().get("voice_speed", 1.0))
+    out_wav = Path(out_wav)
+    try:
+        import numpy as np
+        import soundfile as sf
+        from kokoro import KPipeline
+        lang = voice[0]
+        if lang not in _kokoro:
+            _kokoro[lang] = KPipeline(lang_code=lang)
+        parts = []
+        for _, _, audio in _kokoro[lang](text, voice=voice, speed=speed):
+            if audio is None:
+                continue
+            parts.append(audio.numpy() if hasattr(audio, "numpy") else np.asarray(audio))
+        if not parts:
+            raise RuntimeError("no audio")
+        sf.write(str(out_wav), np.concatenate(parts), 24000)
+        return out_wav
+    except ImportError:
+        pass
+    import pyttsx3
+    engine = pyttsx3.init()
+    engine.setProperty("rate", int(175 * speed))
+    engine.save_to_file(text, str(out_wav))
+    engine.runAndWait()
+    return out_wav
+
+
+def kokoro_installed():
+    try:
+        import kokoro  # noqa
+        return True
+    except ImportError:
+        return False
+
+
+# ------------------------------------------------------------------ AI upscaling (Real-ESRGAN via ComfyUI)
+def upscale_model(comfy):
+    for name in comfy._options("UpscaleModelLoader", "model_name"):
+        return name
+    return None
+
+
+def upscale_workflow(image_name, model_name, width=None, height=None, prefix="upscaled"):
+    wf = {
+        "1": {"class_type": "LoadImage", "inputs": {"image": image_name}},
+        "2": {"class_type": "UpscaleModelLoader", "inputs": {"model_name": model_name}},
+        "3": {"class_type": "ImageUpscaleWithModel", "inputs": {"upscale_model": ["2", 0], "image": ["1", 0]}},
+        "5": {"class_type": "SaveImage", "inputs": {"images": ["3", 0], "filename_prefix": prefix}},
+    }
+    if width and height:
+        wf["4"] = {"class_type": "ImageScale", "inputs": {"image": ["3", 0], "upscale_method": "lanczos",
+                                                          "width": width, "height": height, "crop": "center"}}
+        wf["5"]["inputs"]["images"] = ["4", 0]
+    return wf
+
+
+def ai_upscale_files(files, out_dir, width=None, height=None, comfy=None):
+    """AI-upscale a list of pictures. Output files keep the same names, in out_dir."""
+    comfy = comfy or Comfy()
+    if not comfy.ensure():
+        raise RuntimeError("ComfyUI is not running.")
+    model = upscale_model(comfy)
+    if not model:
+        raise RuntimeError("No AI upscaler found. Run setup again and download the upscaler (Real-ESRGAN).")
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    tmp = out_dir / "_tmp"
+    for i, f in enumerate(files, 1):
+        print(f"\r  Upscaling {i}/{len(files)}", end="", flush=True)
+        name = comfy.upload(f)
+        res = comfy.run(upscale_workflow(name, model, width, height), tmp)
+        if res:
+            res[0].replace(out_dir / Path(f).with_suffix(".png").name)
+            for extra in res[1:]:
+                extra.unlink(missing_ok=True)
+    print()
+    shutil.rmtree(tmp, ignore_errors=True)
+    return out_dir
+
+
+# ------------------------------------------------------------------ speech-to-text (shared)
+_whisper = {}
+
+
+def get_whisper():
+    from faster_whisper import WhisperModel
+    size = settings().get("whisper_model", "small")
+    if size not in _whisper:
+        print(f"  Loading speech-to-text ({size})...")
+        _whisper[size] = WhisperModel(size, device="auto", compute_type="int8")
+    return _whisper[size]
+
+
+def whisper_installed():
+    try:
+        import faster_whisper  # noqa
+        return True
+    except ImportError:
+        return False
+
+
+# ------------------------------------------------------------------ helper programs in their own Python
+def worker_python(venv):
+    for p in (ROOT / venv / "Scripts" / "python.exe", ROOT / venv / "bin" / "python"):
+        if p.exists():
+            return p
+    return None
+
+
+def run_worker(venv, script, args):
+    """Run studio/workers/<script> inside ROOT/<venv> (voice cloning, music, sound effects)."""
+    py = worker_python(venv)
+    if not py:
+        print(f"  [X] This add-on is not installed ({venv}). Run the setup again and choose it.")
+        return False
+    job = ROOT / "outputs" / "_job.json"
+    job.parent.mkdir(parents=True, exist_ok=True)
+    job.write_text(json.dumps(args), encoding="utf-8")
+    res = subprocess.run([str(py), str(STUDIO_DIR / "workers" / script), str(job)], env=os.environ.copy())
+    job.unlink(missing_ok=True)
+    return res.returncode == 0
+
+
+def folder_size(path):
+    total = 0
+    for p in Path(path).rglob("*"):
+        try:
+            if p.is_file():
+                total += p.stat().st_size
+        except OSError:
+            pass
+    return total
+
+
+def human(n):
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1024 or unit == "TB":
+            return f"{n:.1f} {unit}" if unit != "B" else f"{n} B"
+        n /= 1024
