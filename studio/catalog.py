@@ -297,7 +297,7 @@ def roadmap():
         return
     text = plan.read_text(encoding="utf-8")
     ideas = {}
-    for m in re.finditer(r"(?:·|:\*\*)\s*(\d{1,3}) ([^·\n]+)", text.split("## 4.")[-1].split("## 5.")[0]):
+    for m in re.finditer(r"(?:·|:\*\*)\s*(\d{1,4}) ([^·\n]+)", text.split("## 4.")[-1].split("## 5.")[0]):
         ideas[int(m.group(1))] = m.group(2).strip()
     wish = set(c.settings().get("wishlist", []))
     c.header(f"FEATURE ROADMAP ({len(ideas)} ideas)")
@@ -305,11 +305,11 @@ def roadmap():
     if prio:
         print("  ---- PRIORITY (must-have / high impact) ----")
         for n in prio:
-            print(f"  {'[*]' if n in wish else '[ ]'} {n:3} {ideas[n]}")
+            print(f"  {'[*]' if n in wish else '[ ]'} {n:4} {ideas[n]}")
         print("  ---- ALL OTHER IDEAS ----")
     for n in sorted(ideas):
         if n not in prio:
-            print(f"  {'[*]' if n in wish else '[ ]'} {n:3} {ideas[n]}")
+            print(f"  {'[*]' if n in wish else '[ ]'} {n:4} {ideas[n]}")
     print("\n  [*] = on your 'build next' list. ★ = priority. (B: ...) = Basic version when hardware is too weak.")
     raw = c.ask("Type numbers to add/remove from 'build next' (e.g. 7 6 16), Enter = done")
     for tok in raw.replace(",", " ").split():
