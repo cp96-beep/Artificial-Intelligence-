@@ -16,6 +16,18 @@ Status key: **[done]** in v0.1.0 · **[todo]** planned.
 7. **Mobile companion (429)** is the only exception to laptop-only: off by default, owner PIN, home Wi-Fi only, never the internet.
 8. **Licences.** Mark non-commercial models (MusicGen, AudioLDM) clearly in the UI.
 
+## 0b. Public edition rules (mandatory for any version sold or shared)
+1. **No face recognition.** Never identify who a person is, never build face databases, never scrape faces. Face *detection* for blur/fix tools is allowed.
+2. **Owner login uses Windows Hello.** The app only receives yes/no and never sees, stores or processes face data.
+3. **No emotion detection** of people (webcam or video), especially for work or school.
+4. **Face photo organiser** is left out, or shipped as a separate opt-in add-on that is off by default.
+5. **Consent prompts:** voice cloning ("my voice / I have permission"), with an 18+ age gate for cloning and face tools.
+6. **Content credentials / hidden watermark** on generated media (idea 394).
+7. **Privacy by design:** all processing on the customer's laptop, no data collected by the developer, no telemetry, plain-language privacy policy included.
+8. **Terms of use** forbid illegal surveillance, identifying people without consent, deepfakes of real people without permission, and use on minors.
+9. **Legal review** by a privacy lawyer for each country sold in, before release.
+10. **Two editions:** Personal (owner's laptop, full plan) and Public (these rules applied automatically at build time).
+
 ## 1. Architecture
 - **UI:** Tauri + Svelte desktop app. Themes: **Dark Glass** (default) and **Living Nature** (forest green, stone, warm light); a theme switcher allows more.
 - **Engine:** Python backend (FastAPI on 127.0.0.1) wrapping the existing `studio/` modules.
