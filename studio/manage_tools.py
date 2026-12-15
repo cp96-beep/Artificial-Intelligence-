@@ -221,7 +221,7 @@ def privacy_monitor(seconds=30):
         print("  [OK] No AI program connected to the internet during the check.")
     else:
         print("\n  These are usually model downloads or update checks (e.g. huggingface.co, ollama.com,")
-        print("  github.com, pypi.org). They only download. If you see one you don't recognise, tell Claude.")
+        print("  github.com, pypi.org). They only download. If you see one you don't recognise, search its name online.")
 
 
 def privacy():
