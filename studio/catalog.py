@@ -301,9 +301,16 @@ def roadmap():
         ideas[int(m.group(1))] = m.group(2).strip()
     wish = set(c.settings().get("wishlist", []))
     c.header(f"FEATURE ROADMAP ({len(ideas)} ideas)")
+    prio = [n for n in sorted(ideas) if ideas[n].startswith("★")]
+    if prio:
+        print("  ---- PRIORITY (must-have / high impact) ----")
+        for n in prio:
+            print(f"  {'[*]' if n in wish else '[ ]'} {n:3} {ideas[n]}")
+        print("  ---- ALL OTHER IDEAS ----")
     for n in sorted(ideas):
-        print(f"  {'[*]' if n in wish else '[ ]'} {n:3} {ideas[n]}")
-    print("\n  [*] = on your 'build next' list. (B: ...) = Basic version when hardware is too weak.")
+        if n not in prio:
+            print(f"  {'[*]' if n in wish else '[ ]'} {n:3} {ideas[n]}")
+    print("\n  [*] = on your 'build next' list. ★ = priority. (B: ...) = Basic version when hardware is too weak.")
     raw = c.ask("Type numbers to add/remove from 'build next' (e.g. 7 6 16), Enter = done")
     for tok in raw.replace(",", " ").split():
         if tok.isdigit() and int(tok) in ideas:
