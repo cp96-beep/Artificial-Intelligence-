@@ -54,5 +54,4 @@
 - Lip-sync for talking characters
 - Batch "content factory" and an overnight job queue
 - A windowed app (tabs) instead of the text menu
-- Local document search across all your files (RAG)
 - Commercial-friendly local music model
