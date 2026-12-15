@@ -192,13 +192,14 @@ Ok 'Ollama models, AI downloads and caches will be stored on this drive.'
 
 # Recommend a model from hardware
 $mem = [math]::Max($ramGB, $vramGB)
-if     ($mem -ge 32) { $ChatModel = 'qwen2.5:14b';  $why = '32 GB+ memory - large, smart model' }
-elseif ($mem -ge 16) { $ChatModel = 'llama3.1:8b';  $why = '16 GB memory - strong all-rounder' }
-elseif ($mem -ge 8)  { $ChatModel = 'llama3.2:3b';  $why = '8 GB memory - small and quick' }
-else                 { $ChatModel = 'llama3.2:1b';  $why = 'low memory - tiny model' }
+if     ($vramGB -ge 24)               { $ChatModel = 'qwen3.5:27b'; $why = '24 GB+ graphics memory - smartest local model' }
+elseif ($mem -ge 16)                  { $ChatModel = 'gemma4:12b';  $why = '16 GB+ memory - strong chat, reasoning and vision' }
+elseif ($mem -ge 12)                  { $ChatModel = 'qwen3.5:9b';  $why = '12 GB memory - everyday all-rounder' }
+elseif ($mem -ge 8)                   { $ChatModel = 'qwen3.5:4b';  $why = '8 GB memory - small and quick' }
+else                                  { $ChatModel = 'gemma3:1b';   $why = 'low memory - tiny model' }
 $CodeModel  = 'qwen2.5-coder:1.5b'   # fast code autocomplete in VS Code
-if     ($vramGB -ge 24 -or $ramGB -ge 48) { $CoderModel = 'qwen3-coder:30b' }
-elseif ($vramGB -ge 16 -or $ramGB -ge 32) { $CoderModel = 'devstral' }
+if     ($vramGB -ge 24 -or $ramGB -ge 32) { $CoderModel = 'qwen3-coder:30b' }
+elseif ($vramGB -ge 16)                   { $CoderModel = 'devstral' }
 elseif ($vramGB -ge 10 -or $ramGB -ge 16) { $CoderModel = 'qwen2.5-coder:14b' }
 else                                      { $CoderModel = 'qwen2.5-coder:7b' }   # coding agent (like Claude Code)
 # bigger memory window so the coding agent can see more of your project
@@ -252,15 +253,15 @@ elseif (Start-Ollama) {
     Say ''
     Say '  Choose your main chat model:' White
     Say "    1) $ChatModel   <- recommended for this laptop"
-    Say '    2) llama3.2:3b     (~2 GB, fast, basic)'
-    Say '    3) llama3.1:8b     (~5 GB, good all-rounder, 16 GB RAM)'
-    Say '    4) qwen2.5:14b     (~9 GB, smarter, 32 GB RAM)'
+    Say '    2) qwen3.5:4b      (~4 GB, fast, basic, 8 GB RAM)'
+    Say '    3) gemma4:12b      (~8 GB, strong all-rounder + vision, 16 GB RAM)'
+    Say '    4) qwen3.5:27b     (~20 GB, smartest, 32 GB RAM - slow without a big GPU)'
     Say '    5) Type my own model name (from ollama.com/library)'
     $c = Read-Host '  > Pick 1-5 [1]'
     switch ($c) {
-        '2' { $ChatModel = 'llama3.2:3b' }
-        '3' { $ChatModel = 'llama3.1:8b' }
-        '4' { $ChatModel = 'qwen2.5:14b' }
+        '2' { $ChatModel = 'qwen3.5:4b' }
+        '3' { $ChatModel = 'gemma4:12b' }
+        '4' { $ChatModel = 'qwen3.5:27b' }
         '5' { $n = Read-Host '  > Model name'; if ($n) { $ChatModel = $n.Trim() } }
         default { }
     }

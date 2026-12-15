@@ -155,10 +155,10 @@ def pause():
 
 # ------------------------------------------------------------------ Ollama (text AI)
 def ollama_ok():
+    """True when the chosen text engine is running (Ollama by default)."""
     try:
-        import requests
-        requests.get("http://localhost:11434/api/tags", timeout=3)
-        return True
+        import providers
+        return providers.alive()
     except Exception:
         return False
 
@@ -176,39 +176,24 @@ def list_models():
 
 
 def llm(prompt, system=None, model=None, stream=True, history=None):
-    """Ask the local AI. Prints the answer live when stream=True and returns the full text."""
-    import ollama
-    model = model or settings()["chat_model"]
-    check_local_model(model)
+    """Ask the local AI (the engine chosen in Settings). Prints live when stream=True; returns the text."""
+    import providers
     messages = []
     if system:
         messages.append({"role": "system", "content": system})
     if history:
         messages.extend(history)
     messages.append({"role": "user", "content": prompt})
-    if not stream:
-        res = ollama.chat(model=model, messages=messages)
-        return res["message"]["content"]
-    text = ""
-    for chunk in ollama.chat(model=model, messages=messages, stream=True):
-        piece = chunk["message"]["content"]
-        text += piece
-        print(piece, end="", flush=True)
-    print()
-    return text
+    return providers.chat(messages, model=model, stream=stream)
 
 
 def llm_json(prompt, system="You reply with valid JSON only.", tries=3):
     """Ask the AI for JSON and parse it, retrying if the model makes a mistake."""
-    import ollama
-    model = settings()["chat_model"]
-    check_local_model(model)
+    import providers
     last = ""
     for _ in range(tries):
-        res = ollama.chat(model=model, format="json",
-                          messages=[{"role": "system", "content": system},
-                                    {"role": "user", "content": prompt}])
-        last = res["message"]["content"]
+        last = providers.chat([{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+                              stream=False, json_mode=True)
         try:
             return json.loads(last)
         except Exception:

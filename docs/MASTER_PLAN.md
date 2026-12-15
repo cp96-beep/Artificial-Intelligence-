@@ -43,6 +43,13 @@ Draft / Standard / Best presets for every tool, tuned per model. Platform-correc
 ### Phase 4 — Everything else, then polish
 All remaining ideas below, final polish, then tag v1.0.
 
+## 2b. Added after v0.1.0 [done]
+- **Text engine switcher (Providers):** Ollama, LM Studio, Jan, llama.cpp, Microsoft Foundry Local, LocalAI, KoboldCpp, Lemonade and GPT4All, through their local servers. Only 127.0.0.1/localhost addresses are accepted.
+- **AI Catalog:** every suggested model, engine, speed booster, image/video/voice/music tool and editing app, each with min/recommended requirements, a verdict for this laptop (FULL / SLOW / BASIC / NO), licence, and one-click install (Ollama pull, pip, ComfyUI model download, winget or the official website).
+- **My Laptop & Benchmark:** CPU / RAM / GPU / VRAM / NPU / disk detection, hardware tier, CPU GFLOPS, disk speed, text tokens/s per model, image seconds per picture; history saved for comparison after upgrades.
+- **Feature roadmap picker:** all ideas 1–90 shown in the app; the user marks a "build next" list (saved in settings as `wishlist`).
+- Setup recommends newer models (Qwen 3.5 / Gemma 4; qwen3-coder:30b from 32 GB RAM).
+
 ## 3. Done in v0.1.0
 Setup wizard (drive choice, hardware-based models, helper downloads); chat and file analysis; coding agent (Aider + Continue); story writer and story → video; image generation, AI edit, background removal, Real-ESRGAN upscale, thumbnails; Wan 2.2 video (1080p, 5/10 s, long continuous videos), trim/join/music/speed/reframe/60 fps/AI upscale; word-highlight captions; Kokoro TTS, Chatterbox cloning, Whisper, voice effects; MusicGen and AudioLDM; model manager, cleanup, updater, privacy check and monitor; CI checks and installer.
 

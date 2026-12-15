@@ -12,6 +12,7 @@ and nothing you make is uploaded anywhere.
 | **Video AI & editing** | Wan 2.2 text/picture-to-video, **1080p**, **5 s or 10 s clips**, **long continuous videos made of small parts**, 60 fps smoothing, AI upscale to 1080p/4K, trim, join, crossfades, music, speed, reframe for Shorts |
 | **Voice AI** | Natural AI voices (Kokoro), **voice cloning** (Chatterbox), speech-to-text, **word-highlight captions**, voice effects and clean-up |
 | **Music & sound effects** | MusicGen background music (looped to any length) and AudioLDM sound effects |
+| **My laptop & AI catalog** | Your specs, a benchmark with saved history, and a catalog of every model, engine and tool showing what it needs vs your laptop (FULL / SLOW / BASIC), with one-click install. Lets you switch the text engine (Ollama, LM Studio, Jan, llama.cpp, Foundry Local and others, local only) and pick roadmap features |
 | **Manage** | Model manager, disk usage, cleanup, **privacy check and live connection monitor**, one-click update |
 
 ## Install

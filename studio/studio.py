@@ -5,11 +5,17 @@ import common as c
 
 
 def status():
-    ollama = "running" if c.ollama_ok() else "NOT running (open the Ollama app)"
+    import providers
+    try:
+        eng = providers.current()["label"]
+    except Exception:
+        eng = "?"
+    ollama = f"{eng} running" if c.ollama_ok() else f"{eng} NOT running"
     comfy = "running" if c.Comfy().alive() else "starts automatically when needed"
     s = c.settings()
     print("  Privacy: AI runs on this laptop - no telemetry, no uploads, no cloud AI")
-    print(f"  Text AI (Ollama): {ollama}   |   model: {s['chat_model']}")
+    model = s['chat_model'] if s.get('engine', 'ollama') == 'ollama' else s.get('engine_model', 'auto')
+    print(f"  Text AI: {ollama}   |   model: {model}")
     print(f"  Image/Video AI (ComfyUI): {comfy}")
     print(f"  Your files are saved in: {c.OUTPUTS}")
 
@@ -51,6 +57,7 @@ def main():
     import audio_tools
     import chat_tools
     import code_tools
+    import hub_tools
     import image_tools
     import manage_tools
     import story_tools
@@ -71,6 +78,7 @@ def main():
                ("Video AI & editing (1080p, 10 s clips, long continuous videos)", video_tools.menu),
                ("Voice AI & editing (text-to-speech, cloning, speech-to-text, effects)", voice_tools.menu),
                ("Music & sound effects", audio_tools.menu),
+               ("My laptop, benchmark & AI catalog (choose models / engines)", hub_tools.menu),
                ("Manage (models, disk space, privacy, updates)", manage_tools.menu),
                ("Settings", settings_menu),
                ("Exit", None)]

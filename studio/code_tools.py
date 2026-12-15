@@ -11,8 +11,8 @@ import common as c
 CODER_CHOICES = [
     ("qwen2.5-coder:7b", "8-16 GB RAM - quick, good for scripts and small apps"),
     ("qwen2.5-coder:14b", "16-32 GB RAM or 10 GB+ VRAM - much better"),
-    ("devstral", "32 GB RAM or 16 GB+ VRAM - built for agent coding (multi-file)"),
-    ("qwen3-coder:30b", "32 GB+ RAM / 24 GB VRAM - strongest local option"),
+    ("devstral", "16 GB+ VRAM - built for agent coding (multi-file)"),
+    ("qwen3-coder:30b", "32 GB+ RAM or 24 GB VRAM - strongest local option (best for 32 GB laptops)"),
 ]
 
 
