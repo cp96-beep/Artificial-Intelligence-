@@ -491,7 +491,8 @@ elseif (Ask 'Install ComfyUI for image & video generation? (about 5 GB plus mode
     Say '  Video model: Wan 2.2 TI2V 5B (~17 GB total)' White
     Say '  Text-to-video AND picture-to-video, 720p made, upscaled to 1080p. 5 s per part,'
     Say '  10 s clips and long continuous videos. Needs NVIDIA 8 GB+ VRAM and 16 GB+ RAM.'
-    $vdef = 'N'; if ($hasNvidia -and $vramGB -ge 8) { $vdef = 'Y' }
+    $vdef = 'N'; if ($hasNvidia -and ($vramGB -ge 8 -or ($vramGB -ge 6 -and $ramGB -ge 32))) { $vdef = 'Y' }
+    if ($hasNvidia -and $vramGB -lt 8 -and $ramGB -ge 32) { Warn "Your $vramGB GB card can run video using RAM as overflow - it works, but each 5 s part takes a long time." }
     if (Ask 'Download the video model?' $vdef) {
         $w22 = 'https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files'
         $w21 = 'https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files'
