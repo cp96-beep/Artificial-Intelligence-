@@ -5,6 +5,13 @@ Status key: **[done]** in v0.1.0 · **[todo]** planned.
 
 ---
 
+## 0. Owner directive & reality
+The owner wants every capability in this plan (now 2,200+ items) built and improved in the local AI. How that is honoured:
+- **Tiers decide the form, not whether:** each capability ships in the best version the laptop can run (Basic now on RTX 2060 6 GB / 32 GB RAM) and upgrades automatically with better hardware. ⚑ items get research-track effort.
+- **Honest limits:** some items (large world models, NeRF/4D splatting, fluid/fracture physics, holographic light-field, cloud-scale training) cannot be premium on a 6 GB laptop. They ship as Basic/approximate now, use a bigger GPU or a PIN-paired second PC when available, or run via Cloud Connectors only on explicit instruction. Nothing is promised beyond what the hardware allows.
+- **Build order stays:** Phase 1 foundation first; capabilities are then added against this list, duplicates merged so each is built once.
+- **Not a menu of 2,200 buttons:** most engineering/security/infra terms are skills the coding agent and App Factory apply inside projects, not separate screens.
+
 ## 0. Naming
 The owner will choose the product's name later. Current working name: "Local AI Studio" (repo: Artificial-Intelligence-). The security toolkit (1081–1240) may also get its own name later (owner noted it, aligns with the GuardLab idea).
 
