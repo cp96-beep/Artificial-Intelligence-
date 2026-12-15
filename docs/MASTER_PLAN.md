@@ -205,5 +205,24 @@ Setup wizard (drive choice, hardware-based models, helper downloads); chat and f
 **System health:** 985 self-documenting system · 986 dependency guardian · 987 time-capsule monthly backups · 988 ⚑ AI "immune system" (unusual file/network behaviour → auto-pause + alert) · 989 benchmark leaderboard over time
 **Frontier experiments:** 990 ⚑ neuro-symbolic planner · 991 ⚑ causal analysis of own data · 992 ⚑ synthetic data studio · 993 ⚑ active learning for training own models · 994 ⚑ model "surgery" (remove unwanted habits without full retraining) · 995 ⚑ energy-based combined design score
 
+**Ideas 996–1045 (⚑ = experimental, make possible).**
+**Healthy AI companionship:** 996 mentor personas · 997 daily reflection prompt · 998 motivation tracker · 999 rubber-duck mode · 1000 milestone celebration recap videos
+**Writing:** 1001 voice-matched ghostwriter (from samples the owner gives) · 1002 multi-draft merge · 1003 reading-time & pacing meter · 1004 hook generator · 1005 ⚑ interactive fiction engine
+**Image & video:** 1006 anything-to-sticker · 1007 photo-to-line-art · 1008 isometric icon generator · 1009 ⚑ video director's commentary · 1010 shot-matching · 1011 ⚑ character performance capture from the owner's webcam (laptop only, own body only, OFF by default) · 1012 auto 15/30/60 s cuts · 1013 ⚑ scene-aware music scoring
+**3D & spatial:** 1014 room/garden 3D planner from photo + measurements · 1015 3D asset optimiser · 1016 ⚑ procedural city/park generator · 1017 auto UV & texture baking · 1018 ⚑ physics animation from text in Blender
+**Coding:** 1019 codebase map · 1020 explain-the-bug story · 1021 migration assistant · 1022 ⚑ formal spec checker · 1023 APK size & battery optimiser · 1024 accessibility auto-fixer · 1025 ⚑ natural-language app editing
+**Data:** 1026 ask-your-spreadsheet · 1027 anomaly detector · 1028 forecasting with confidence bands · 1029 survey analyser · 1030 ⚑ live what-if dashboard
+**Privacy & security:** 1031 redaction studio · 1032 secret scanner before GitHub uploads · 1033 permission timeline · 1034 ⚑ local encrypted sync between own devices (no cloud) · 1035 honesty mode (always states uncertainty)
+**Fun:** 1036 daily AI art challenge · 1037 prompt battles · 1038 seasonal UI skins · 1039 ⚑ mini-games made by the AI · 1040 "surprise me" project button
+**Long-term:** 1041 ⚑ personal AI model that grows with the owner (yearly, approved work only) · 1042 ⚑ legacy archive · 1043 roadmap auto-planner (proposes next 10 features from real use) · 1044 ⚑ studio-as-a-product kit (public edition rules) · 1045 ⚑ community add-on format (opt-in, reviewed, sandboxed)
+**Rare frontier research (1046–1080, all ⚑ make possible: prototype early, Basic now, auto-upgrade).**
+**AI minds:** 1046 ⚑ mixture-of-agents fuser · 1047 ⚑ latent-space thinking (adopt open research releases) · 1048 ⚑ recursive self-summarising memory · 1049 ⚑ curiosity engine (asks the owner targeted questions) · 1050 ⚑ world-model planning · 1051 ⚑ personal reward model from keep/reject choices · 1052 ⚑ sparse expert routing to fit bigger models in 6 GB
+**Generative media:** 1053 ⚑ unified any-to-any model · 1054 ⚑ real-time image generation while drawing · 1055 ⚑ audio-driven full-body animation · 1056 ⚑ text-driven generative video editing · 1057 ⚑ neural style transfer for 3D scenes · 1058 ⚑ infinite zoom canvas · 1059 ⚑ generative never-repeating soundscapes
+**3D & physics:** 1060 ⚑ text-to-4D animated objects · 1061 ⚑ differentiable design optimisation · 1062 ⚑ neural physics (water, wind, cloth) · 1063 ⚑ single-image + satellite site reconstruction · 1064 ⚑ instant AI final-render preview
+**Learning machines:** 1065 ⚑ nightly on-device fine-tuning with auto-rollback (approved work only) · 1066 ⚑ evolutionary model merging · 1067 ⚑ teacher-ensemble distillation (cloud teachers only on explicit instruction) · 1068 ⚑ few-shot skill cloning · 1069 ⚑ unlearning on request
+**Future interfaces:** 1070 ⚑ spatial 3D studio UI · 1071 ⚑ thought-to-sketch refinement · 1072 ⚑ ambient assistant (prepares likely next steps, shows only when asked) · 1073 ⚑ adaptive UI
+**Science & engineering:** 1074 ⚑ generative materials explorer (research ideas checked against known properties) · 1075 ⚑ ecosystem simulator · 1076 ⚑ climate-future (2050) design simulator · 1077 ⚑ acoustic/noise simulator
+**Trust & control:** 1078 ⚑ interpretability lens · 1079 ⚑ formal safety guard (provable agent limits) · 1080 ⚑ tamper-proof chained audit log
+
 ## 5. Definition of done (every feature)
 Works in Basic and Full where relevant · has presets · has a clear error message for every failure · is covered by an automated test · works in Guest Mode only if allowed · passes the privacy scan · is documented in TIPS.md.
