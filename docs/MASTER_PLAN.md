@@ -62,5 +62,10 @@ Setup wizard (drive choice, hardware-based models, helper downloads); chat and f
 **Editing utilities:** 73 smart crop for all platforms · 74 auto chapters · 75 silence / filler remover · 76 audio enhancer · 77 stabiliser · 78 photo / video restorer · 79 branding kit · 80 export presets · 84 quality score before export · 85 idea remix
 **System:** 28 hardware autopilot · 29 resume after crash · 30 project vault · 55 priority job queue · 56 heat / battery guard · 57 model benchmark · 58 backup / restore to USB · 59 portable mode (external SSD) · 60 simple window app (superseded by the Tauri UI) · 89 voice control
 
+**Better images (91–99):** 91 ControlNet pose/structure control · 92 face & hand fixer · 93 fast models (SDXL Lightning/Turbo) · 94 LoRA style packs · 95 train own style/character LoRA (slow on 6 GB) · 96 prompt from a picture · 97 region prompting · 98 smart upscale with added detail · 99 batch variations grid
+**Better videos (100–105):** 100 picture-first video (SDXL still → Wan) · 101 keyframe start/end animation · 102 RIFE AI frame interpolation · 103 video-to-video restyle · 104 depth parallax 2.5D shots · 105 overnight render queue
+**Logos & graphics (106–113):** 106 vector SVG logo maker · 107 logo variations pack · 108 brand kit generator · 109 sharp text in images · 110 mockup placer (shirts, mugs, billboards) · 111 icon set maker · 112 infographic builder · 113 social post templates
+**Analysis (114–123):** 114 image analyser · 115 design critique · 116 colour palette extractor · 117 plant identifier for site photos · 118 site photo analyser · 119 video analyser (scenes, pacing, best thumbnail) · 120 chart/data reader to Excel · 121 offline OCR · 122 compare two images · 123 AI-image detector check
+
 ## 5. Definition of done (every feature)
 Works in Basic and Full where relevant · has presets · has a clear error message for every failure · is covered by an automated test · works in Guest Mode only if allowed · passes the privacy scan · is documented in TIPS.md.

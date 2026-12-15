@@ -297,12 +297,12 @@ def roadmap():
         return
     text = plan.read_text(encoding="utf-8")
     ideas = {}
-    for m in re.finditer(r"(?:·|:\*\*)\s*(\d{1,2}) ([^·\n]+)", text.split("## 4.")[-1].split("## 5.")[0]):
+    for m in re.finditer(r"(?:·|:\*\*)\s*(\d{1,3}) ([^·\n]+)", text.split("## 4.")[-1].split("## 5.")[0]):
         ideas[int(m.group(1))] = m.group(2).strip()
     wish = set(c.settings().get("wishlist", []))
-    c.header("FEATURE ROADMAP (ideas 1-90)")
+    c.header(f"FEATURE ROADMAP ({len(ideas)} ideas)")
     for n in sorted(ideas):
-        print(f"  {'[*]' if n in wish else '[ ]'} {n:2} {ideas[n]}")
+        print(f"  {'[*]' if n in wish else '[ ]'} {n:3} {ideas[n]}")
     print("\n  [*] = on your 'build next' list. (B: ...) = Basic version when hardware is too weak.")
     raw = c.ask("Type numbers to add/remove from 'build next' (e.g. 7 6 16), Enter = done")
     for tok in raw.replace(",", " ").split():
