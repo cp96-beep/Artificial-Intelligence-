@@ -195,5 +195,15 @@ Setup wizard (drive choice, hardware-based models, helper downloads); chat and f
 **Trust:** 937 reproducibility capsule · 938 provenance timeline · 939 bias checker · 940 hallucination detector · 941 model health monitor with rollback
 **Future-ready:** 942 ⚑ plug-in slot for new model types (audio, 3D, world, robotics) without rebuilding the app — designed into the Phase 1 add-on system · 943 weekly "what's new in AI" scout (tested on the owner's benchmark before suggesting) · 944 ⚑ distributed mode: laptop + future desktop + phone as one AI team (PIN-paired, home network only, owner-started) · 945 upgrade simulator ("what if I buy a 12 GB card?")
 
+**Ideas 946–995 (⚑ = experimental, owner-marked "make possible": prototype early, Basic version now, auto-upgrade later).**
+**Creative intelligence:** 946 creative constraints generator · 947 style genealogy · 948 remix two own works · 949 "opposite day" design mode · 950 ⚑ dream journal → surreal art & animation · 951 story physics checker · 952 comedy & timing coach
+**Smarter visuals:** 953 composition guide overlays · 954 attention heatmap prediction · 955 text-on-image readability score · 956 ⚑ image "time machine" (past/future look of a place) · 957 panorama → 360° viewer · 958 one-word mood palette board · 959 ⚑ holographic-style head-tracked parallax display (webcam on the laptop only, opt-in, OFF by default)
+**Landscape & architecture:** 960 biodiversity score · 961 carbon storage calculator (10/20/50 years) · 962 water budget simulator · 963 maintenance forecaster · 964 ⚑ soil & root-zone simulator · 965 accessibility walk test · 966 night lighting designer · 967 planting palette generator · 968 ⚑ heat-island cooling map
+**Learning:** 969 skill tree · 970 mistake museum · 971 shadow-a-pro workflows · 972 speed drills · 973 ⚑ memory palace builder
+**Productivity:** 974 "do it again" macro from repeated studio steps · 975 per-project context switcher · 976 smart naming & tagging of outputs · 977 deadline risk predictor · 978 "explain this file" on files the owner picks · 979 clipboard AI hotkey (laptop only)
+**Business:** 980 micro-product generator · 981 price elasticity tester · 982 customer journey simulator · 983 passive income map · 984 ⚑ business digital twin
+**System health:** 985 self-documenting system · 986 dependency guardian · 987 time-capsule monthly backups · 988 ⚑ AI "immune system" (unusual file/network behaviour → auto-pause + alert) · 989 benchmark leaderboard over time
+**Frontier experiments:** 990 ⚑ neuro-symbolic planner · 991 ⚑ causal analysis of own data · 992 ⚑ synthetic data studio · 993 ⚑ active learning for training own models · 994 ⚑ model "surgery" (remove unwanted habits without full retraining) · 995 ⚑ energy-based combined design score
+
 ## 5. Definition of done (every feature)
 Works in Basic and Full where relevant · has presets · has a clear error message for every failure · is covered by an automated test · works in Guest Mode only if allowed · passes the privacy scan · is documented in TIPS.md.
