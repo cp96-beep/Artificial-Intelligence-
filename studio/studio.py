@@ -8,8 +8,7 @@ def status():
     ollama = "running" if c.ollama_ok() else "NOT running (open the Ollama app)"
     comfy = "running" if c.Comfy().alive() else "starts automatically when needed"
     s = c.settings()
-    privacy = "OFFLINE - nothing leaves this laptop" if c.offline() else "internet allowed (switch in Manage)"
-    print(f"  Privacy: {privacy}")
+    print("  Privacy: AI runs on this laptop - no telemetry, no uploads, no cloud AI")
     print(f"  Text AI (Ollama): {ollama}   |   model: {s['chat_model']}")
     print(f"  Image/Video AI (ComfyUI): {comfy}")
     print(f"  Your files are saved in: {c.OUTPUTS}")

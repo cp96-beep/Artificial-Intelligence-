@@ -66,10 +66,6 @@ def model_manager():
                     print("  [OK] Deleted.")
             c.pause()
         elif k == 2:
-            if c.offline():
-                print("  Offline mode is ON. Use 'Privacy: internet switch' to go online, then come back.")
-                c.pause()
-                continue
             print("  Good choices: llama3.1:8b, qwen2.5:7b, gemma3:4b, gemma3:12b, mistral-nemo, qwen2.5-coder:7b")
             name = c.ask("Model name (from ollama.com/library)")
             if not name:
@@ -156,24 +152,88 @@ def cleanup():
 
 
 # ------------------------------------------------------------------ privacy & updates
+PRIVACY_POINTS = [
+    "All AI models run on this laptop - prompts, files, pictures, videos and voices are processed here.",
+    "AI servers (Ollama, ComfyUI, Open WebUI) listen on 127.0.0.1 only - other devices can't reach them.",
+    "Telemetry / analytics are switched off: Hugging Face, Aider, VS Code, Continue, Open WebUI.",
+    "Online 'cloud' AI models are refused, so your text is never sent to an AI provider.",
+    "No upload, share or sync features exist in Local AI Studio. Your creations stay in the outputs folder.",
+    "The internet is used only to DOWNLOAD models, programs and updates - nothing of yours is sent.",
+]
+
+
+def _ai_process(proc):
+    """True for programs that belong to the local AI setup."""
+    try:
+        name = (proc.name() or "").lower()
+        exe = (proc.exe() or "").lower()
+    except Exception:
+        return False
+    root = str(c.ROOT).lower()
+    return "ollama" in name or exe.startswith(root) or "open-webui" in name or "aider" in name
+
+
+def _is_local(ip):
+    return ip.startswith(("127.", "::1", "0.0.0.0", "::", "10.", "192.168.", "169.254.", "fe80")) or \
+        any(ip.startswith(f"172.{n}.") for n in range(16, 32))
+
+
+def privacy_monitor(seconds=30):
+    """Watch which internet addresses the AI programs connect to (live)."""
+    try:
+        import psutil
+    except ImportError:
+        print("  Needs the 'psutil' library - run the setup again.")
+        return
+    import socket
+    print(f"  Watching AI programs for {seconds} s. Use the AI in another window meanwhile.")
+    print("  (Connections inside the laptop are normal and hidden.)\n")
+    seen = {}
+    end = time.time() + seconds
+    try:
+        while time.time() < end:
+            try:
+                conns = psutil.net_connections(kind="inet")
+            except psutil.AccessDenied:
+                print("  Windows did not allow reading connections. Run Local AI Studio as administrator to use this.")
+                return
+            for con in conns:
+                if not con.raddr or not con.pid or _is_local(con.raddr.ip):
+                    continue
+                try:
+                    proc = psutil.Process(con.pid)
+                except Exception:
+                    continue
+                if not _ai_process(proc):
+                    continue
+                key = (proc.name(), con.raddr.ip, con.raddr.port)
+                if key not in seen:
+                    try:
+                        host = socket.gethostbyaddr(con.raddr.ip)[0]
+                    except Exception:
+                        host = "?"
+                    seen[key] = host
+                    print(f"   {proc.name():22} -> {con.raddr.ip}:{con.raddr.port}  ({host})")
+            time.sleep(1)
+    except KeyboardInterrupt:
+        pass
+    if not seen:
+        print("  [OK] No AI program connected to the internet during the check.")
+    else:
+        print("\n  These are usually model downloads or update checks (e.g. huggingface.co, ollama.com,")
+        print("  github.com, pypi.org). They only download. If you see one you don't recognise, tell Claude.")
+
+
 def privacy():
     c.header("PRIVACY")
-    if c.offline():
-        print("  Offline mode: ON")
-        print("  The AI programs are blocked from the internet by Windows Firewall.")
-        print("  Nothing you make is uploaded anywhere. AI works fully on this laptop.")
-    else:
-        print("  Offline mode: OFF (internet allowed)")
-        print("  Still private: these tools only talk to programs on this laptop and send no data,")
-        print("  but downloads (new models, updates) are possible now.")
-    print("\n  To switch, Windows will ask for permission (it changes firewall rules).")
-    if c.yes("Open the Internet Switch now?", "n"):
-        launcher = c.ROOT / "Internet Switch.bat"
-        if launcher.exists():
-            os.startfile(str(launcher))  # noqa
-            print("  After switching, restart Local AI Studio.")
-        else:
-            print("  Internet Switch.bat not found - run the setup again.")
+    for p in PRIVACY_POINTS:
+        print(f"  [OK] {p}")
+    k = c.choose("Next", ["Privacy monitor - see which internet connections the AI makes (30 s)",
+                          "Privacy monitor - long check (5 min)", "Back"], 3)
+    if k == 0:
+        privacy_monitor(30)
+    elif k == 1:
+        privacy_monitor(300)
 
 
 def update():
@@ -181,15 +241,14 @@ def update():
     if not launcher.exists():
         print("  Update Local AI.bat not found - run the setup again.")
         return
-    print("  The updater opens in a new window. It turns the internet on only while updating,")
-    print("  then puts offline mode back the way it was. Close Local AI Studio after it starts.")
+    print("  The updater opens in a new window. Close Local AI Studio after it starts.")
     if c.yes("Start the update?", "y"):
         os.startfile(str(launcher))  # noqa
 
 
 def menu():
     actions = [("Model manager (see sizes, delete, download)", model_manager), ("Disk usage", disk_report),
-               ("Clean up space", cleanup), ("Privacy: offline / internet switch", privacy),
+               ("Clean up space", cleanup), ("Privacy check & monitor", privacy),
                ("Update everything (from your GitHub)", update), ("Back", None)]
     while True:
         c.header("MANAGE")

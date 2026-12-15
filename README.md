@@ -12,7 +12,7 @@ and nothing you make is uploaded anywhere.
 | **Video AI & editing** | Wan 2.2 text/picture-to-video, **1080p**, **5 s or 10 s clips**, **long continuous videos made of small parts**, 60 fps smoothing, AI upscale to 1080p/4K, trim, join, crossfades, music, speed, reframe for Shorts |
 | **Voice AI** | Natural AI voices (Kokoro), **voice cloning** (Chatterbox), speech-to-text, **word-highlight captions**, voice effects and clean-up |
 | **Music & sound effects** | MusicGen background music (looped to any length) and AudioLDM sound effects |
-| **Manage** | Model manager, disk usage, cleanup, **offline/online switch**, one-click update |
+| **Manage** | Model manager, disk usage, cleanup, **privacy check and live connection monitor**, one-click update |
 
 ## Install
 
@@ -23,17 +23,19 @@ and nothing you make is uploaded anywhere.
    The wizard checks your hardware and recommends models that fit it.
 
 Desktop shortcuts: **Local AI Studio**, **Chat with Local AI**, **Local Coding Agent**,
-**Image and Video AI (ComfyUI)**, **Local AI (Browser)** and **Local AI Internet Switch**.
+**Image and Video AI (ComfyUI)** and **Local AI (Browser)**.
 
-## Privacy
+## Privacy: nothing leaves your laptop
 
-- **Offline mode (default):** Windows Firewall blocks every AI program (Ollama, all AI Python
-  environments, Open WebUI) from the internet. They can still talk to each other on the laptop.
-- **Internet Switch:** turn the internet on only when you want new models or updates. Then switch it back.
-- **Laptop-only servers:** all AI servers listen on `127.0.0.1` only, so other devices on your Wi-Fi can't reach them.
-- **No telemetry:** turned off for Hugging Face libraries, Aider, VS Code, Continue and Open WebUI.
-- **No cloud models:** Ollama "cloud" models (which would send text online) are refused by the studio.
-- **Everything stays in your AI folder:** your creations are saved in `<your drive>\LocalAI\outputs`.
+The internet stays on, so the studio can download models and updates. Nothing about you or your work is ever sent out.
+
+- **Local processing:** all AI runs on your laptop. Prompts, files, pictures, videos and voices are processed only there.
+- **No telemetry or analytics:** switched off in Hugging Face libraries, Aider, VS Code, Continue and Open WebUI.
+- **No cloud AI:** Ollama "cloud" models are refused, so your text never goes to an AI provider.
+- **Laptop-only servers:** the AI servers listen on `127.0.0.1` only, so other devices can't reach them.
+- **No upload, share or sync features.** Your creations stay in `<your drive>\LocalAI\outputs`.
+- **Privacy monitor:** open *Manage → Privacy check & monitor* to see every internet connection the AI programs
+  make while you use them. You should only see downloads from huggingface.co, ollama.com, github.com or pypi.org.
 
 ## Hardware guide
 

@@ -1,4 +1,4 @@
-"""Local coding agent (like Claude Code): Aider in the terminal + Continue agent in VS Code. Fully offline."""
+"""Local coding agent (like Claude Code): Aider in the terminal + Continue agent in VS Code. Runs on this laptop."""
 import os
 import re
 import shutil
@@ -185,9 +185,6 @@ def choose_model():
     k = c.choose("Coding model", opts, 1)
     name = CODER_CHOICES[k][0] if k < len(CODER_CHOICES) else others[k - len(CODER_CHOICES)]
     if not any(m == name or m == name + ":latest" for m in installed):
-        if c.offline():
-            print("  That model is not downloaded and offline mode is ON. Go online (Manage > Privacy) first.")
-            return
         import ollama
         print(f"  Downloading {name}...")
         for p in ollama.pull(name, stream=True):

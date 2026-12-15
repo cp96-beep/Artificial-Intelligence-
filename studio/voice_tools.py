@@ -153,7 +153,7 @@ def join_audio():
 
 
 def voice_clone():
-    c.header("VOICE CLONING (Chatterbox - runs offline)")
+    c.header("VOICE CLONING (Chatterbox - runs on this laptop)")
     print("  Make speech in a voice from a 10-30 second sample recording.")
     print("  Only clone your own voice, or a voice you have clear permission to use.")
     if not c.yes("Is this your voice or do you have permission?", "y"):

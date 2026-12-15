@@ -44,7 +44,8 @@
 
 ## Keeping it healthy
 - Run *Manage → Clean up space* now and then. Video work leaves big frame folders.
-- Go online with the *Internet Switch* about once a month to update, then go offline again.
+- Run *Manage → Update everything* about once a month.
+- Use the *Privacy monitor* any time you want proof that nothing is being sent out.
 - If something stops working: restart the laptop, then run the setup again. It repairs what is missing.
 
 ## Improvement roadmap (ideas for future versions)

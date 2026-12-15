@@ -10,3 +10,4 @@ python-docx
 matplotlib
 imageio-ffmpeg
 pyttsx3
+psutil

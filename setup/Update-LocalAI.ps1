@@ -1,8 +1,7 @@
 # =====================================================================
 #  Local AI Studio - Updater
 #  Gets the newest version from your GitHub repo, updates the AI engines
-#  and your text models. Turns the internet on only while updating, then
-#  restores offline mode if it was on.
+#  and your text models.
 # =====================================================================
 $ErrorActionPreference = 'Continue'
 $Host.UI.RawUI.WindowTitle = 'Local AI Studio - Update'
@@ -13,18 +12,11 @@ function Say($t, $c = 'Gray') { Write-Host $t -ForegroundColor $c }
 $settingsFile = Join-Path $Root 'settings.json'
 $settings = $null
 try { $settings = Get-Content $settingsFile -Raw | ConvertFrom-Json } catch {}
-$wasOffline = $true
-if ($settings -and ($settings.PSObject.Properties.Name -contains 'offline')) { $wasOffline = [bool]$settings.offline }
 $repo = $null
 if ($settings -and ($settings.PSObject.Properties.Name -contains 'repo_dir')) { $repo = $settings.repo_dir }
 
 Say '  LOCAL AI STUDIO UPDATE' Cyan
 Say "  AI home: $Root"
-if ($wasOffline) {
-    Say '  Offline mode is on - turning internet on for the update (Windows will ask permission)...' Yellow
-    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Tools 'Network-Mode.ps1') -Mode On -Root $Root -Quiet
-}
-
 try {
     # 1. app files from GitHub
     if ($repo -and (Test-Path (Join-Path $repo '.git'))) {
@@ -33,7 +25,7 @@ try {
         $src = Join-Path $repo 'studio'
         if (Test-Path $src) {
             Copy-Item -Path $src -Destination $Root -Recurse -Force
-            foreach ($f in 'Network-Mode.ps1', 'Update-LocalAI.ps1') { Copy-Item (Join-Path $repo "setup\$f") $Tools -Force }
+            Copy-Item (Join-Path $repo 'setup\Update-LocalAI.ps1') $Tools -Force
             Say '  [OK] App files updated.' Green
         }
     } else {
@@ -64,11 +56,6 @@ try {
         Say '  [OK] Models up to date.' Green
         Say '  (To update the Ollama program itself, open the Ollama app while online.)'
     }
-} finally {
-    if ($wasOffline) {
-        Say "`n  Turning offline mode back on..." Yellow
-        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Tools 'Network-Mode.ps1') -Mode Off -Root $Root -Quiet
-    }
-}
+} catch { Say "  [X] $_" Red }
 Say "`n  Update finished." Green
 Read-Host '  Press Enter to close'

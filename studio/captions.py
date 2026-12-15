@@ -1,4 +1,4 @@
-"""TikTok-style captions: each spoken word lights up. Uses Whisper word timings (offline)."""
+"""TikTok-style captions: each spoken word lights up. Uses Whisper word timings (on this laptop)."""
 from pathlib import Path
 
 import common as c

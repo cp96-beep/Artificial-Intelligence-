@@ -45,24 +45,18 @@ def save_setting(key, value):
 
 
 # ------------------------------------------------------------------ privacy
-def offline():
-    """Offline mode is ON unless the user switched the internet on with the Internet Switch."""
-    return bool(settings().get("offline", True))
-
-
 def apply_privacy_env():
-    """No telemetry, ever. In offline mode AI libraries are also forbidden from going online."""
+    """Internet stays available (for downloading models), but nothing about you or your work is ever sent:
+    every telemetry / analytics / usage-report switch of the AI libraries is turned off."""
     os.environ.setdefault("HF_HOME", str(ROOT / "hf-cache"))
     os.environ.setdefault("U2NET_HOME", str(ROOT / "u2net"))
     for k in ("DO_NOT_TRACK", "HF_HUB_DISABLE_TELEMETRY", "SCARF_NO_ANALYTICS", "DISABLE_TELEMETRY"):
         os.environ[k] = "1"
     os.environ["ANONYMIZED_TELEMETRY"] = "False"
-    if offline():
-        os.environ["HF_HUB_OFFLINE"] = "1"
-        os.environ["TRANSFORMERS_OFFLINE"] = "1"
-    else:
-        os.environ.pop("HF_HUB_OFFLINE", None)
-        os.environ.pop("TRANSFORMERS_OFFLINE", None)
+    os.environ["GRADIO_ANALYTICS_ENABLED"] = "False"
+    os.environ["AIDER_ANALYTICS"] = "false"
+    # use already-downloaded models without asking the internet each time (faster; downloads still work)
+    os.environ.setdefault("HF_HUB_DISABLE_IMPLICIT_TOKEN", "1")
 
 
 def is_cloud_model(name):

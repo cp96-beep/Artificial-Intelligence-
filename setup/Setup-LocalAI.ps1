@@ -316,7 +316,7 @@ elseif (-not $py) { Warn 'Python not found - skipping. (If you just installed it
 else {
     Ok "Using $($py.Ver)"
     Copy-Item -Path $StudioSrc -Destination $Root -Recurse -Force
-    foreach ($f in 'Network-Mode.ps1', 'Update-LocalAI.ps1') { Copy-Item (Join-Path $PSScriptRoot $f) $Tools -Force }
+    Copy-Item (Join-Path $PSScriptRoot 'Update-LocalAI.ps1') $Tools -Force
     $VenvPy = New-Venv (Join-Path $Root 'venv') $py
     & $VenvPy -m pip install -r (Join-Path $Root 'studio\requirements.txt') --quiet
     if ($LASTEXITCODE -eq 0) { Ok 'Studio core installed.'; Note 'Local AI Studio: installed' } else { Bad 'Studio install had errors (see log).'; Note 'Local AI Studio: FAILED' }
@@ -518,14 +518,14 @@ elseif (Ask 'Install Open WebUI?' 'N') {
     & $wpy -m pip install open-webui
     if ($LASTEXITCODE -eq 0) {
         Write-Bat 'Start Open WebUI.bat' @('@echo off', 'title Open WebUI - keep this window open',
-            'set OFFLINE_MODE=true', 'set DO_NOT_TRACK=true', 'set SCARF_NO_ANALYTICS=true', 'set ANONYMIZED_TELEMETRY=false',
+            'set DO_NOT_TRACK=true', 'set SCARF_NO_ANALYTICS=true', 'set ANONYMIZED_TELEMETRY=false',
             'set ENABLE_COMMUNITY_SHARING=false', 'set OLLAMA_BASE_URL=http://127.0.0.1:11434', 'set HOST=127.0.0.1',
             'set "DATA_DIR=%~dp0webui-data"',
             'echo Starting Open WebUI... your browser opens at http://127.0.0.1:8080 (first start takes a few minutes)',
             'start "" cmd /c "timeout /t 25 >nul && start http://127.0.0.1:8080"',
             '"%~dp0webui-venv\Scripts\open-webui.exe" serve --host 127.0.0.1 --port 8080')
         Make-Shortcut 'Local AI (Browser)' (Join-Path $Root 'Start Open WebUI.bat') $Root
-        Ok 'Open WebUI installed (offline mode, no telemetry, laptop-only).'; Note 'Open WebUI: installed'
+        Ok 'Open WebUI installed (no telemetry, laptop-only).'; Note 'Open WebUI: installed'
     } else { Bad 'Open WebUI install failed (see log).'; Note 'Open WebUI: FAILED' }
 } else { Note 'Open WebUI: skipped' }
 
@@ -537,33 +537,28 @@ $set['coder_model'] = $CoderModel; $set['chat_model'] = $ChatModel; $set['code_m
 $set['comfy_flags'] = $ComfyFlags; $set['comfy_url'] = 'http://127.0.0.1:8188'
 $set['ram_gb'] = $ramGB; $set['gpu'] = $gpuName; $set['vram_gb'] = $vramGB
 $set['repo_dir'] = (Split-Path $PSScriptRoot -Parent); $set['setup_date'] = (Get-Date -Format s)
-$set['offline'] = $false     # stays online until the end of setup
 $set | ConvertTo-Json | Set-Content -Path $sf -Encoding UTF8
 
-# ---------------------------------------------------------------- 9. offline downloads
-Title 'STEP 9 - Download helper models so everything works offline'
+# ---------------------------------------------------------------- 9. helper model downloads
+Title 'STEP 9 - Download helper models now (so first use is quick)'
 if (Test-Path $VenvPy) {
-    if (Ask 'Download voices, speech-to-text and other helper models now (recommended before going offline)?') {
+    if (Ask 'Download voices, speech-to-text and other helper models now (recommended)?') {
         $env:LOCALAI_HOME = $Root
         & $VenvPy (Join-Path $Root 'studio\prefetch.py')
-        Note 'Offline helper models: downloaded'
+        Note 'Helper models: downloaded'
     }
 } else { Info 'Studio not installed - nothing to download.' }
 
 # ---------------------------------------------------------------- 10. privacy
-Title 'STEP 10 - Privacy: offline mode'
-Write-Bat 'Internet Switch.bat' @('@echo off', 'title Local AI - Internet Switch',
-    'powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\Network-Mode.ps1" -Mode Toggle -Root "%~dp0."')
+Title 'STEP 10 - Privacy'
 Write-Bat 'Update Local AI.bat' @('@echo off', 'title Local AI - Update',
     'powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\Update-LocalAI.ps1"')
-Make-Shortcut 'Local AI Internet Switch' (Join-Path $Root 'Internet Switch.bat') $Root
-Say '  Offline mode uses Windows Firewall to block the AI programs from the internet.'
-Say '  Nothing you create can be uploaded, and no AI company receives your prompts.'
-Say '  Use the "Local AI Internet Switch" shortcut any time to go online (for new models/updates).'
-if (Ask 'Turn offline mode ON now? (recommended - Windows will ask for permission)') {
-    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Tools 'Network-Mode.ps1') -Mode Off -Root $Root -Quiet
-    Note 'Offline mode: ON'
-} else { Note 'Offline mode: off (internet allowed)' }
+Ok 'AI runs on this laptop. The internet is used only to download models and updates.'
+Ok 'Telemetry/analytics off: Hugging Face, Aider, VS Code, Continue, Open WebUI.'
+Ok 'AI servers listen on 127.0.0.1 only (other devices cannot reach them).'
+Ok 'Online cloud AI models are refused - your text never goes to an AI provider.'
+Info 'Check it yourself any time: Local AI Studio > Manage > Privacy check & monitor.'
+Note 'Privacy: telemetry off, laptop-only servers, no cloud AI'
 
 # ---------------------------------------------------------------- 11. finish
 Title 'STEP 11 - Finished'
@@ -578,7 +573,6 @@ Say '   - Local Coding Agent         -> builds and edits apps like Claude Code (
 Say '   - VS Code > Continue > Agent  -> AI coding agent inside VS Code'
 Say '   - Image and Video AI         -> ComfyUI in your browser (advanced)'
 Say '   - Local AI (Browser)         -> ChatGPT-style page (if installed)'
-Say '   - Local AI Internet Switch   -> offline / online'
 Say "   - Your creations are saved in: $(Join-Path $Root 'outputs')"
 Write-Host ''
 Say '  If something failed: restart the laptop and run this setup again -' Yellow

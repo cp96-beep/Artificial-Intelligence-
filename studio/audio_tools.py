@@ -1,4 +1,4 @@
-"""Local music and sound-effect generation (MusicGen + AudioLDM) - runs offline."""
+"""Local music and sound-effect generation (MusicGen + AudioLDM) - runs on this laptop."""
 import common as c
 
 LICENSE_NOTE = ("  NOTE: MusicGen and AudioLDM models are licensed for NON-COMMERCIAL use.\n"
