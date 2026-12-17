@@ -62,3 +62,5 @@ It then builds `LocalAIStudio-Setup.exe` and a ZIP (see *Actions* → latest run
 Push a tag such as `v1.0.0` to publish a Release.
 
 See **docs/TIPS.md** for how to get the best results.
+
+See also **docs/ARCHITECTURE.md** (how the parts connect), **docs/HARDWARE_MATRIX.md** (what runs on your laptop), **docs/INSTALL_PLAN.md** (install steps) and **docs/MASTER_PLAN.md** (full roadmap).
