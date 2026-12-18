@@ -298,7 +298,7 @@ function New-Venv($dir, $pyInfo) {
 }
 function Install-Torch($vpy) {
     Info 'Installing PyTorch (AI engine) - large download...'
-    if ($hasNvidia) { & $vpy -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu124 }
+    if ($hasNvidia) { & $vpy -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu126 }  # cu126: torch 2.7+ for current ComfyUI
     else            { & $vpy -m pip install torch torchvision torchaudio }
 }
 function Write-Bat($name, $lines) {

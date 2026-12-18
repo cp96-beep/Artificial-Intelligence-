@@ -57,7 +57,8 @@ def detect_gpus():
 def detect_npu():
     if not sys.platform.startswith("win"):
         return ""
-    ps = "Get-PnpDevice -PresentOnly | Where-Object { $_.FriendlyName -match 'NPU|Neural|AI Boost' } | Select-Object -First 1 -ExpandProperty FriendlyName"
+    ps = ("Get-PnpDevice -PresentOnly | Where-Object { $_.FriendlyName -match 'Neural Processor|\\bNPU\\b|AI Boost|Hexagon|VPU' "
+          "-and $_.FriendlyName -notmatch 'USB|HID|Input Device|Audio|Camera' } | Select-Object -First 1 -ExpandProperty FriendlyName")
     return _run(["powershell", "-NoProfile", "-Command", ps])
 
 
