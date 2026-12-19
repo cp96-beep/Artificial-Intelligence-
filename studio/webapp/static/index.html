@@ -197,6 +197,19 @@
         <div class="progress" id="musicprogress"></div>
         <div id="musicresult"></div>
       </div>
+      <div class="panel" style="margin-top:18px">
+        <h3 style="margin:0 0 10px">Sound effects</h3>
+        <label>Describe the sound</label>
+        <textarea id="sfxprompt" rows="2" placeholder="heavy rain on a tin roof with distant thunder"></textarea>
+        <div class="row">
+          <label>Length <select id="sfxsecs"><option>3</option><option selected>5</option><option>10</option></select> s</label>
+          <label>How many <select id="sfxcount"><option>1</option><option selected>2</option><option>4</option></select></label>
+          <button id="sfxgo">Generate</button>
+        </div>
+        <p class="muted" style="margin-top:8px">AudioLDM — non-commercial use. Needs the sound pack (AI Catalog).</p>
+        <div class="progress" id="sfxprogress"></div>
+        <div id="sfxresult"></div>
+      </div>
     </section>
 
     <!-- CODING -->
@@ -255,8 +268,19 @@
         <label>Voice</label>
         <select id="setvoice"></select>
         <div class="row"><button id="setsave">Save</button><span class="progress" id="setmsg"></span></div>
-        <p class="muted" style="margin-top:14px">To download more models or engines, use the text menu: <code>Local AI Studio (menu)</code> &rarr; My laptop &amp; AI catalog.</p>
       </div>
+      <div class="panel" style="margin-top:18px">
+        <h3 style="margin:0 0 10px">Text AI engine</h3>
+        <p class="muted" style="margin:0 0 10px">What runs chat, stories and analysis. All must be on this laptop (127.0.0.1). Green = running now.</p>
+        <div class="row">
+          <label>Engine <select id="setengine"></select></label>
+          <label>Address <input id="setengineurl" type="text" placeholder="http://127.0.0.1:11434" style="width:220px"></label>
+          <button id="setenginesave">Use this engine</button>
+        </div>
+        <div class="progress" id="setenginemsg"></div>
+        <div id="setenginehint" class="muted" style="font-size:12.5px;margin-top:6px"></div>
+      </div>
+      <p class="muted" style="margin-top:14px">To download more models, use the <b>AI Catalog</b> tab.</p>
     </section>
 
   </main>

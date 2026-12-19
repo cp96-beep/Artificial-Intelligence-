@@ -371,7 +371,63 @@ def do_set_settings(body):
             c.save_setting(k, body[k])
     if "voice_speed" in body:
         c.save_setting("voice_speed", float(body["voice_speed"]))
+    if body.get("engine"):
+        name = body["engine"]
+        if name not in providers.ENGINES:
+            raise RuntimeError("Unknown engine.")
+        url = (body.get("engine_url") or providers.ENGINES[name]["url"]).strip()
+        if not providers.is_local_url(url):
+            raise RuntimeError("Only addresses on this laptop are allowed (127.0.0.1 / localhost).")
+        c.save_setting("engine", name)
+        c.save_setting("engine_url", "" if url == providers.ENGINES[name]["url"] else url)
     return {"ok": True}
+
+
+def do_engines():
+    cur = c.settings().get("engine", "ollama")
+    out = []
+    for name, e in providers.ENGINES.items():
+        eng = dict(e, name=name)
+        try:
+            running = providers.alive(eng)
+        except Exception:
+            running = False
+        out.append({"name": name, "label": e["label"], "url": e["url"],
+                    "running": running, "start": e.get("start", ""), "current": name == cur})
+    return {"engines": out, "current": cur}
+
+
+def do_sfx(body, progress):
+    prompt = (body.get("prompt") or "heavy rain on a tin roof with distant thunder").strip()
+    seconds = max(1, min(30, int(body.get("seconds", 5))))
+    count = max(1, min(6, int(body.get("count", 2))))
+    d = c.new_output_dir("sfx", prompt)
+    progress(f"Generating {count} sound(s) (first use loads the model)...")
+    ok = c.run_worker("audio-venv", "sfx_worker.py",
+                      {"prompt": prompt, "seconds": seconds, "count": count, "out_dir": str(d)})
+    if not ok:
+        raise RuntimeError("Sound-effects pack not installed. AI Catalog > AudioLDM (Music & sound).")
+    import pathlib
+    files = sorted(pathlib.Path(d).glob("*.wav"))
+    return {"audio": [_serve_path(f) for f in files], "folder": str(d)}
+
+
+def do_narrate(body, progress):
+    text = (body.get("text") or "").strip()
+    if not text:
+        raise RuntimeError("Write or load a story first.")
+    voice = body.get("voice") or None
+    progress("Narrating the story...")
+    d = c.new_output_dir("narration", text[:30])
+    wav = d / "narration.wav"
+    c.tts(text, wav, voice, float(body.get("speed", 1.0)))
+    out = wav
+    try:
+        mp3 = d / "narration.mp3"
+        c.ffmpeg(["-i", wav, "-c:a", "libmp3lame", "-q:a", "2", mp3]); out = mp3
+    except Exception:
+        pass
+    return {"audio": _serve_path(out), "folder": str(d)}
 
 
 STORY_WRITER = ("You are a skilled creative writer. Write vivid, original stories with a strong opening, "
@@ -678,6 +734,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"job": run_bg(lambda prog: do_story(body, prog))})
             if path == "/api/music":
                 return self._send(200, {"job": run_bg(lambda prog: do_music(body, prog))})
+            if path == "/api/sfx":
+                return self._send(200, {"job": run_bg(lambda prog: do_sfx(body, prog))})
+            if path == "/api/narrate":
+                return self._send(200, {"job": run_bg(lambda prog: do_narrate(body, prog))})
             if path == "/api/benchmark":
                 return self._send(200, {"job": run_bg(lambda prog: do_benchmark(prog))})
             if path == "/api/delete-model":
@@ -737,6 +797,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, do_characters())
         if path == "/api/catalog":
             return self._send(200, do_catalog())
+        if path == "/api/engines":
+            return self._send(200, do_engines())
         m = re.match(r"/api/job/([a-f0-9]+)$", path)
         if m:
             j = JOBS.get(m.group(1))

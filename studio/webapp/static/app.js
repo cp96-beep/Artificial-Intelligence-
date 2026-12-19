@@ -150,7 +150,31 @@ async function loadSettings(){
   // also fill the voice dropdown in Voice Studio
   const tv = $("#ttsvoice"); tv.innerHTML = '<option value="">Default</option>';
   (s.voices||[]).forEach(v => { const o=document.createElement("option"); o.value=v.id; o.textContent=v.name; tv.appendChild(o); });
+  loadEngines();
 }
+let _engines = [];
+async function loadEngines(){
+  const sel = $("#setengine"); if(!sel) return;
+  const r = await api("/api/engines"); _engines = r.engines||[];
+  sel.innerHTML = "";
+  _engines.forEach(e => { const o=document.createElement("option"); o.value=e.name;
+    o.textContent = e.label + (e.running ? "  ● running" : "  ○ not running"); if(e.current)o.selected=true; sel.appendChild(o); });
+  syncEngineRow();
+}
+function syncEngineRow(){
+  const e = _engines.find(x => x.name === $("#setengine").value); if(!e) return;
+  if($("#setengineurl")) $("#setengineurl").value = e.url;
+  if($("#setenginehint")) $("#setenginehint").innerHTML = e.running
+    ? '<span style="color:var(--good)">● This engine is running.</span>'
+    : ('<span style="color:var(--bad)">○ Not running.</span> Start it: <code>'+(e.start||"see its app")+'</code>');
+}
+if($("#setengine")) $("#setengine").addEventListener("change", syncEngineRow);
+if($("#setenginesave")) $("#setenginesave").addEventListener("click", async () => {
+  $("#setenginemsg").textContent = "Saving…";
+  const r = await api("/api/settings", {engine:$("#setengine").value, engine_url:$("#setengineurl").value.trim()});
+  $("#setenginemsg").textContent = r.ok ? "Engine set ✓" : ("⚠ " + (r.error||""));
+  if(r.ok){ await loadEngines(); refreshStatus(); }
+});
 $("#setsave").addEventListener("click", async () => {
   $("#setmsg").textContent = "Saving…";
   const r = await api("/api/settings", {chat_model:$("#setmodel").value, voice:$("#setvoice").value});
@@ -462,3 +486,16 @@ async function loadCatalog(){
 }
 document.querySelectorAll('.nav[data-tab="catalog"]').forEach(b => b.addEventListener("click", loadCatalog));
 if($("#catrefresh")) $("#catrefresh").addEventListener("click", loadCatalog);
+
+
+/* ---- sound effects ---- */
+if($("#sfxgo")) $("#sfxgo").addEventListener("click", () => {
+  const prompt = $("#sfxprompt").value.trim();
+  if(!prompt){ $("#sfxprogress").textContent = "Describe the sound first."; return; }
+  $("#sfxgo").disabled = true; $("#sfxresult").innerHTML = "";
+  runJob("/api/sfx", {prompt, seconds:parseInt($("#sfxsecs").value,10), count:parseInt($("#sfxcount").value,10)},
+    $("#sfxprogress"),
+    r => { (r.audio||[]).forEach(u => { const a=document.createElement("audio"); a.src=u; a.controls=true;
+             a.style.cssText="margin:8px 8px 0 0;width:100%;max-width:340px"; $("#sfxresult").appendChild(a); }); },
+    () => { $("#sfxgo").disabled = false; });
+});
