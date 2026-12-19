@@ -658,3 +658,28 @@ if($("#recipebatchgo")) $("#recipebatchgo").addEventListener("click", () => {
     },
     () => { $("#recipebatchgo").disabled = false; });
 });
+
+/* ---- scheduler ---- */
+async function loadSched(){
+  const box = $("#schedlist"); if(!box) return;
+  const r = await api("/api/schedule");
+  if(!r.tasks || !r.tasks.length){ box.innerHTML = '<span class="muted" style="font-size:12.5px">Nothing scheduled.</span>'; return; }
+  const col = {pending:"var(--gold)", running:"var(--glow)", done:"var(--good)", error:"var(--bad)", cancelled:"var(--muted)"};
+  box.innerHTML = r.tasks.map(t =>
+    `<div class="modelrow"><span><b>${t.when}</b> · ${t.recipe} · ${t.count} idea(s)`+
+    `<div style="font-size:12px;color:${col[t.status]||'var(--muted)'}">● ${t.status}${t.done_count?(" — "+t.done_count+" done"):""}${t.note?(" · "+t.note):""}</div></span>`+
+    (t.status==="pending"?`<button class="ghost small schedcancel" data-id="${t.id}" style="flex:0 0 auto">Cancel</button>`:"")+
+    `</div>`).join("");
+  document.querySelectorAll(".schedcancel").forEach(b => b.addEventListener("click", async () => {
+    await api("/api/schedule-cancel", {id:b.dataset.id}); loadSched();
+  }));
+}
+if($("#schedadd")) $("#schedadd").addEventListener("click", async () => {
+  const ideas = $("#recipeideas").value.split("\n").map(s=>s.trim()).filter(Boolean);
+  if(!ideas.length){ $("#schedmsg").textContent = "Add ideas in the batch box above first."; return; }
+  const r = await api("/api/schedule-add", {recipe:_recipe, ideas, at:$("#schedat").value});
+  $("#schedmsg").textContent = r.ok ? ("Scheduled for " + r.task.when) : ("⚠ " + (r.error||""));
+  loadSched();
+});
+document.querySelectorAll('.nav[data-tab="recipes"]').forEach(b => b.addEventListener("click", loadSched));
+setInterval(() => { if($("#tab-recipes") && $("#tab-recipes").classList.contains("active")) loadSched(); }, 5000);

@@ -777,6 +777,88 @@ def do_recipe_batch(body, progress):
     return {"recipe": rid, "count": len(runs), "runs": runs}
 
 
+# ------------------------------------------------------------------ Scheduler
+SCHED = []
+SCHED_STARTED = [False]
+
+
+def _sched_tick():
+    while True:
+        now = time.time()
+        for t in list(SCHED):
+            if t["status"] == "pending" and t["run_at"] <= now:
+                t["status"] = "running"
+                t["started"] = now
+                try:
+                    done = 0
+                    for idea in t["ideas"]:
+                        t["note"] = f"{done + 1}/{len(t['ideas'])}: {idea[:30]}"
+                        try:
+                            _run_recipe(t["recipe"], idea, lambda m: t.update(note=m))
+                            done += 1
+                        except Exception as e:
+                            t["note"] = "skip: " + str(e)[:60]
+                    t["done_count"] = done
+                    t["status"] = "done"
+                except Exception as e:
+                    t["status"] = "error"
+                    t["note"] = str(e)[:120]
+                t["finished"] = time.time()
+        time.sleep(2)
+
+
+def _ensure_scheduler():
+    if not SCHED_STARTED[0]:
+        SCHED_STARTED[0] = True
+        threading.Thread(target=_sched_tick, daemon=True).start()
+
+
+def _next_time(at_hhmm):
+    import datetime
+    now = datetime.datetime.now()
+    hh, mm = [int(x) for x in at_hhmm.split(":")]
+    t = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
+    if t <= now:
+        t += datetime.timedelta(days=1)
+    return t.timestamp(), t.strftime("%a %H:%M")
+
+
+def do_schedule_add(body):
+    _ensure_scheduler()
+    rid = body.get("recipe")
+    ideas = [x.strip() for x in (body.get("ideas") or []) if x.strip()][:20]
+    if not ideas:
+        raise RuntimeError("Add at least one idea.")
+    if body.get("minutes") is not None:
+        mins = max(0, int(body["minutes"]))
+        run_at = time.time() + mins * 60
+        import datetime
+        when = datetime.datetime.fromtimestamp(run_at).strftime("%a %H:%M")
+    elif body.get("at"):
+        run_at, when = _next_time(body["at"])
+    else:
+        raise RuntimeError("Choose a time.")
+    t = {"id": uuid.uuid4().hex[:8], "recipe": rid, "ideas": ideas, "run_at": run_at,
+         "when": when, "status": "pending", "note": "", "done_count": 0}
+    SCHED.append(t)
+    return {"ok": True, "task": {k: t[k] for k in ("id", "recipe", "when", "status", "note", "done_count")},
+            "count": len(ideas)}
+
+
+def do_schedule_list():
+    return {"tasks": [{"id": t["id"], "recipe": t["recipe"], "when": t["when"], "status": t["status"],
+                       "note": t.get("note", ""), "count": len(t["ideas"]), "done_count": t.get("done_count", 0)}
+                      for t in sorted(SCHED, key=lambda x: x["run_at"])]}
+
+
+def do_schedule_cancel(body):
+    for t in SCHED:
+        if t["id"] == body.get("id") and t["status"] == "pending":
+            t["status"] = "cancelled"
+            return {"ok": True}
+    return {"ok": False, "error": "Not found or already running."}
+
+
 # ------------------------------------------------------------------ Guest Mode
 OWNER_ONLY = {
     "/api/settings", "/api/delete-model", "/api/install", "/api/cleanup",
@@ -898,6 +980,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"job": run_bg(lambda prog: do_recipe(body, prog))})
             if path == "/api/recipe-batch":
                 return self._send(200, {"job": run_bg(lambda prog: do_recipe_batch(body, prog))})
+            if path == "/api/schedule-add":
+                return self._send(200, do_schedule_add(body))
+            if path == "/api/schedule-cancel":
+                return self._send(200, do_schedule_cancel(body))
             if path == "/api/sfx":
                 return self._send(200, {"job": run_bg(lambda prog: do_sfx(body, prog))})
             if path == "/api/narrate":
@@ -975,6 +1061,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, do_golden())
         if path == "/api/guest":
             return self._send(200, do_guest())
+        if path == "/api/schedule":
+            return self._send(200, do_schedule_list())
         m = re.match(r"/api/job/([a-f0-9]+)$", path)
         if m:
             j = JOBS.get(m.group(1))
