@@ -129,6 +129,12 @@ def do_image(body, progress):
     aspect = body.get("aspect", "square")
     improve = body.get("improve", True)
     steps = IMG_STEPS.get(body.get("quality", "standard"), 30)
+    seed = body.get("seed")
+    seed = int(seed) if str(seed).strip() not in ("", "None", "null") else None
+    # character / style consistency: prepend saved description and lock its seed
+    ch = None
+    if body.get("character"):
+        ch = next((x for x in _load_chars() if x["id"] == body["character"]), None)
     comfy = c.Comfy()
     progress("Starting image engine (first time can take a minute)...")
     if not comfy.ensure():
@@ -145,12 +151,17 @@ def do_image(body, progress):
         raise RuntimeError("No image model installed. Use the menu > AI Catalog to add SDXL or SD 1.5.")
     ckpt = ckpts[0]
     w, h = c.image_size(ckpt, aspect)
+    if ch and ch.get("description"):
+        prompt = ch["description"] + ", " + prompt
+        if seed is None:
+            seed = ch.get("seed")
     d = c.new_output_dir("images", prompt)
     (d / "prompt.txt").write_text(prompt, encoding="utf-8")
     urls = []
     for i in range(count):
         progress(f"Making picture {i + 1} of {count} (quality: {body.get('quality','standard')})...")
-        files = comfy.run(c.image_workflow(ckpt, prompt, width=w, height=h, steps=steps), d)
+        this_seed = (seed + i) if seed is not None else None
+        files = comfy.run(c.image_workflow(ckpt, prompt, width=w, height=h, steps=steps, seed=this_seed), d)
         for f in files:
             u = _serve_path(f)
             if u:
@@ -394,6 +405,175 @@ def do_music(body, progress):
     return {"audio": _serve_path(out), "folder": str(d)}
 
 
+# ---- My Laptop / Benchmark / Manage ----
+def do_specs():
+    import sysinfo
+    sp = sysinfo.specs()
+    sp["tier"] = sysinfo.tier(sp)[0]
+    return sp
+
+
+def do_benchmark(progress):
+    import sysinfo
+    res = {}
+    progress("Testing processor...")
+    res["cpu_gflops"] = sysinfo.bench_cpu()
+    progress("Testing drive speed...")
+    w, r = sysinfo.bench_disk(256)
+    res["disk_write"] = w; res["disk_read"] = r
+    if c.ollama_ok():
+        try:
+            model = c.settings().get("chat_model")
+            if model:
+                progress(f"Testing text speed ({model})...")
+                gen, rd, load = sysinfo.bench_text(model)
+                res["text_model"] = model; res["text_tok_s"] = gen
+        except Exception:
+            pass
+    if c.Comfy().alive():
+        try:
+            progress("Testing image speed...")
+            r2 = sysinfo.bench_image()
+            if r2:
+                res["image_model"] = r2[0]; res["image_seconds"] = r2[1]
+        except Exception:
+            pass
+    try:
+        sysinfo.load_history()
+        hist = sysinfo.load_history(); hist.append({"date": time.strftime("%Y-%m-%d %H:%M"), **res})
+        sysinfo.HISTORY.parent.mkdir(parents=True, exist_ok=True)
+        sysinfo.HISTORY.write_text(json.dumps(hist[-50:], indent=2), encoding="utf-8")
+    except Exception:
+        pass
+    return res
+
+
+def do_manage_models():
+    try:
+        import manage_tools
+        items = manage_tools.ollama_models()
+        return {"models": [{"name": n, "size": c.human(s)} for n, s in items]}
+    except Exception as e:
+        return {"models": [], "error": str(e)}
+
+
+def do_delete_model(body):
+    name = body.get("name")
+    if not name:
+        return {"error": "no model"}
+    import ollama
+    ollama.delete(name)
+    return {"ok": True}
+
+
+def do_disk():
+    rows = []
+    if c.ROOT.exists():
+        for p in sorted(c.ROOT.iterdir()):
+            if p.is_dir():
+                rows.append({"name": p.name, "size": c.human(c.folder_size(p))})
+    import shutil
+    try:
+        total, used, free = shutil.disk_usage(c.ROOT)
+        free_s = c.human(free); total_s = c.human(total)
+    except Exception:
+        free_s = total_s = "?"
+    return {"folders": rows, "free": free_s, "total": total_s}
+
+
+def do_cleanup(progress):
+    import shutil
+    freed = 0
+    progress("Cleaning working files...")
+    for name in ("output", "temp", "input"):
+        d = c.ROOT / "ComfyUI" / name
+        if d.exists():
+            for ch in d.iterdir():
+                try:
+                    freed += c.folder_size(ch)
+                    shutil.rmtree(ch, ignore_errors=True) if ch.is_dir() else ch.unlink()
+                except Exception:
+                    pass
+    if c.OUTPUTS.exists():
+        for junk in c.OUTPUTS.rglob("*"):
+            if junk.is_dir() and junk.name in ("parts", "frames", "frames_up", "_bg", "_tmp", "out"):
+                freed += c.folder_size(junk); shutil.rmtree(junk, ignore_errors=True)
+    pc = c.ROOT / "pip-cache"
+    if pc.exists():
+        freed += c.folder_size(pc); shutil.rmtree(pc, ignore_errors=True)
+    return {"freed": c.human(freed)}
+
+
+# ---- Coding ----
+def do_code(body):
+    kind = body.get("kind", "write")
+    task = (body.get("task") or "").strip()
+    code = body.get("code", "")
+    model = c.settings().get("coder_model") or c.settings().get("chat_model")
+    system = "You are an expert programmer. Be precise and practical; explain simply for a non-coder."
+    if kind == "explain":
+        prompt = f"Explain what this code does, step by step, simply:\n\n{code[:16000]}"
+    elif kind == "fix":
+        prompt = f"Find bugs and problems in this code and give the corrected version with a short note:\n\n{code[:16000]}"
+    elif kind == "error":
+        prompt = f"Explain this error simply and how to fix it:\n\n{task}"
+    else:
+        prompt = f"Write complete, working code for: {task}. Give the full code in one block, then short run steps."
+    reply = c.llm(prompt, system=system, model=model, stream=False)
+    return {"reply": reply, "model": model}
+
+
+def do_open_agent():
+    import subprocess
+    bat = c.ROOT / "Coding Agent.bat"
+    if not bat.exists():
+        return {"error": "Coding agent not installed. Menu > AI Catalog > Coding agent pack."}
+    try:
+        if sys.platform.startswith("win"):
+            os.startfile(str(bat))  # noqa
+        else:
+            subprocess.Popen(["bash", str(bat)])
+        return {"ok": True}
+    except Exception as e:
+        return {"error": str(e)}
+
+
+# ---- Characters & Styles (basic consistency: saved description + seed) ----
+CHARS_FILE = c.ROOT / "characters.json"
+
+
+def _load_chars():
+    try:
+        return json.loads(CHARS_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+
+
+def do_characters():
+    return {"characters": _load_chars()}
+
+
+def do_save_character(body):
+    chars = _load_chars()
+    name = (body.get("name") or "").strip()
+    if not name:
+        return {"error": "Name required."}
+    import random
+    item = {"id": uuid.uuid4().hex[:8], "name": name, "kind": body.get("kind", "character"),
+            "description": (body.get("description") or "").strip(),
+            "seed": int(body.get("seed") or random.randint(1, 2**31))}
+    chars = [x for x in chars if x["name"] != name] + [item]
+    CHARS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    CHARS_FILE.write_text(json.dumps(chars, indent=2), encoding="utf-8")
+    return {"ok": True, "characters": chars}
+
+
+def do_delete_character(body):
+    chars = [x for x in _load_chars() if x["id"] != body.get("id")]
+    CHARS_FILE.write_text(json.dumps(chars, indent=2), encoding="utf-8")
+    return {"ok": True, "characters": chars}
+
+
 # ------------------------------------------------------------------ HTTP
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -464,6 +644,20 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"job": run_bg(lambda prog: do_story(body, prog))})
             if path == "/api/music":
                 return self._send(200, {"job": run_bg(lambda prog: do_music(body, prog))})
+            if path == "/api/benchmark":
+                return self._send(200, {"job": run_bg(lambda prog: do_benchmark(prog))})
+            if path == "/api/delete-model":
+                return self._send(200, do_delete_model(body))
+            if path == "/api/cleanup":
+                return self._send(200, {"job": run_bg(lambda prog: do_cleanup(prog))})
+            if path == "/api/code":
+                return self._send(200, do_code(body))
+            if path == "/api/open-agent":
+                return self._send(200, do_open_agent())
+            if path == "/api/save-character":
+                return self._send(200, do_save_character(body))
+            if path == "/api/delete-character":
+                return self._send(200, do_delete_character(body))
             return self._send(404, {"error": "unknown endpoint"})
         except Exception as e:
             return self._send(200, {"error": str(e)})
@@ -497,6 +691,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, do_voices())
         if path == "/api/settings":
             return self._send(200, do_get_settings())
+        if path == "/api/specs":
+            return self._send(200, do_specs())
+        if path == "/api/manage-models":
+            return self._send(200, do_manage_models())
+        if path == "/api/disk":
+            return self._send(200, do_disk())
+        if path == "/api/characters":
+            return self._send(200, do_characters())
         m = re.match(r"/api/job/([a-f0-9]+)$", path)
         if m:
             j = JOBS.get(m.group(1))

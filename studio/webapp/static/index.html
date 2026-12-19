@@ -19,6 +19,8 @@
       <button class="nav" data-tab="voice">🎙️ Voice Studio</button>
       <button class="nav" data-tab="story">📖 Stories</button>
       <button class="nav" data-tab="music">🎵 Music</button>
+      <button class="nav" data-tab="code">⌨️ Coding</button>
+      <button class="nav" data-tab="laptop">💻 My Laptop</button>
       <button class="nav" data-tab="settings">⚙️ Settings</button>
     </nav>
     <div class="footer">
@@ -63,6 +65,11 @@
             <select id="imgquality"><option value="draft">Draft (fast)</option><option value="standard" selected>Standard</option><option value="best">Best (slow)</option></select>
           </label>
           <label class="check"><input type="checkbox" id="imgimprove" checked> Improve my prompt</label>
+        </div>
+        <div class="row">
+          <label>Character / Style <select id="imgchar"><option value="">None</option></select></label>
+          <label>Seed <input id="imgseed" type="number" placeholder="random" style="width:120px"></label>
+          <button class="ghost" id="imgsavechar">Save as character</button>
           <button id="imggo">Generate</button>
         </div>
         <div class="progress" id="imgprogress"></div>
@@ -183,6 +190,44 @@
         <p class="muted" style="margin-top:8px">MusicGen is for non-commercial use. Needs the Music pack installed.</p>
         <div class="progress" id="musicprogress"></div>
         <div id="musicresult"></div>
+      </div>
+    </section>
+
+    <!-- CODING -->
+    <section class="tab" id="tab-code">
+      <header class="bar"><h1>Coding</h1><span class="pill" id="codemodel">—</span></header>
+      <div class="panel">
+        <label>What do you need?</label>
+        <select id="codekind">
+          <option value="write">Write code / a script from a description</option>
+          <option value="explain">Explain code I paste</option>
+          <option value="fix">Find and fix bugs in code I paste</option>
+          <option value="error">Explain an error message</option>
+        </select>
+        <label style="margin-top:12px">Describe it (or paste the error)</label>
+        <textarea id="codetask" rows="2" placeholder="a Python script that renames photos by date"></textarea>
+        <label style="margin-top:12px">Paste code here (for explain / fix)</label>
+        <textarea id="codein" rows="5" placeholder="(optional)"></textarea>
+        <div class="row"><button id="codego">Ask the coder</button>
+          <button class="ghost" id="openagent">Open full coding agent ↗</button></div>
+        <div class="progress" id="codeprogress"></div>
+        <div class="msg ai" id="codeout" style="max-width:100%;display:none;margin-top:14px"></div>
+      </div>
+    </section>
+
+    <!-- MY LAPTOP -->
+    <section class="tab" id="tab-laptop">
+      <header class="bar"><h1>My Laptop</h1></header>
+      <div class="panel">
+        <div id="specs" class="muted">Loading specs…</div>
+        <div class="row"><button id="benchgo">Run benchmark</button><span class="progress" id="benchprogress" style="margin:0"></span></div>
+        <div id="benchresult"></div>
+      </div>
+      <div class="panel">
+        <h3>Models &amp; storage</h3>
+        <div id="diskinfo" class="muted">Loading…</div>
+        <div id="modellist" style="margin-top:12px"></div>
+        <div class="row"><button class="ghost" id="cleanupgo">Clean up space</button><span class="progress" id="cleanmsg" style="margin:0"></span></div>
       </div>
     </section>
 

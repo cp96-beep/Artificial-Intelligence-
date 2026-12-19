@@ -334,3 +334,90 @@ async function improve(targetSel, kind, msgSel){
 }
 $("#imgimprovebtn").addEventListener("click", () => improve("#imgprompt","image","#imgimprovemsg"));
 $("#vidimprovebtn").addEventListener("click", () => improve("#vidprompt","video","#vidimprovemsg"));
+
+/* ---- characters / seed (image) ---- */
+async function loadChars(){
+  const r = await api("/api/characters");
+  const sel = $("#imgchar"); if(!sel) return;
+  sel.innerHTML = '<option value="">None</option>';
+  (r.characters||[]).forEach(ch => { const o=document.createElement("option"); o.value=ch.id; o.textContent=`${ch.name} (${ch.kind})`; sel.appendChild(o); });
+}
+loadChars();
+if ($("#imgsavechar")) $("#imgsavechar").addEventListener("click", async () => {
+  const name = prompt("Name this character / style:"); if(!name) return;
+  const description = $("#imgprompt").value.trim();
+  const seed = $("#imgseed").value || "";
+  await api("/api/save-character", {name, description, seed, kind:"character"});
+  loadChars(); $("#imgprogress").textContent = `Saved "${name}" — pick it from Character / Style to reuse the same look.`;
+});
+/* feed character + seed into image generate (wrap existing handler body) */
+const _imgGo = $("#imggo").onclick;
+$("#imggo").onclick = async () => {
+  const b = _imgBody(); b.seed = $("#imgseed") ? $("#imgseed").value : "";
+  b.character = $("#imgchar") ? $("#imgchar").value : "";
+  if (!b.prompt){ $("#imgprogress").textContent = "Describe the picture first."; return; }
+  $("#imggo").disabled = true; $("#imggrid").innerHTML = "";
+  runJob("/api/image", b, $("#imgprogress"),
+    r => (r.images||[]).forEach(u => addImg($("#imggrid"), u)),
+    () => { $("#imggo").disabled = false; });
+};
+
+/* ---- coding ---- */
+async function loadCodeModel(){ const s = await api("/api/settings"); /* reuse */ }
+if ($("#codego")) $("#codego").addEventListener("click", async () => {
+  const kind = $("#codekind").value;
+  const task = $("#codetask").value.trim();
+  const code = $("#codein").value;
+  if (kind!=="explain" && kind!=="fix" && !task){ $("#codeprogress").textContent="Describe what you need."; return; }
+  if ((kind==="explain"||kind==="fix") && !code.trim()){ $("#codeprogress").textContent="Paste some code first."; return; }
+  $("#codego").disabled = true; $("#codeprogress").textContent="Thinking…"; $("#codeout").style.display="none";
+  const r = await api("/api/code", {kind, task, code});
+  $("#codego").disabled = false; $("#codeprogress").textContent = r.error ? ("⚠ "+r.error) : "";
+  if (r.reply){ $("#codeout").textContent = r.reply; $("#codeout").style.display="block"; if(r.model)$("#codemodel").textContent=r.model; }
+});
+if ($("#openagent")) $("#openagent").addEventListener("click", async () => {
+  const r = await api("/api/open-agent", {});
+  $("#codeprogress").textContent = r.error ? ("⚠ "+r.error) : "Opening the coding agent window…";
+});
+
+/* ---- my laptop ---- */
+async function loadLaptop(){
+  const sp = await api("/api/specs");
+  $("#specs").innerHTML = `
+    <div><b>Processor:</b> ${sp.cpu||"?"}</div>
+    <div><b>Memory:</b> ${sp.ram_gb||"?"} GB</div>
+    <div><b>Graphics:</b> ${sp.gpu||"?"} ${sp.vram_gb?("("+sp.vram_gb+" GB)"):""}</div>
+    <div><b>AI drive:</b> ${sp.disk_free_gb||"?"} GB free of ${sp.disk_total_gb||"?"} GB</div>
+    <div style="margin-top:6px"><b>Tier:</b> <span style="color:var(--accent)">${sp.tier||"?"}</span></div>`;
+  const dk = await api("/api/disk");
+  $("#diskinfo").innerHTML = `Free space: <b>${dk.free}</b> of ${dk.total}` +
+    (dk.folders||[]).map(f=>`<div class="muted" style="font-size:12.5px">• ${f.name}: ${f.size}</div>`).join("");
+  const ml = await api("/api/manage-models");
+  $("#modellist").innerHTML = (ml.models&&ml.models.length)
+    ? ml.models.map(m=>`<div class="modelrow"><span>${m.name} <span class="muted">${m.size}</span></span><button class="ghost small delmodel" data-m="${m.name}">Delete</button></div>`).join("")
+    : '<span class="muted">No models listed (start Ollama).</span>';
+  document.querySelectorAll(".delmodel").forEach(b=>b.addEventListener("click", async ()=>{
+    if(!confirm("Delete model "+b.dataset.m+"?")) return;
+    await api("/api/delete-model",{name:b.dataset.m}); loadLaptop();
+  }));
+}
+if ($("#benchgo")) $("#benchgo").addEventListener("click", () => {
+  $("#benchgo").disabled = true; $("#benchresult").innerHTML="";
+  runJob("/api/benchmark", {}, $("#benchprogress"), r => {
+    const rows=[];
+    if(r.cpu_gflops)rows.push(`Processor: ${r.cpu_gflops} GFLOPS`);
+    if(r.disk_read)rows.push(`Drive: read ${r.disk_read} MB/s, write ${r.disk_write} MB/s`);
+    if(r.text_tok_s)rows.push(`Text AI (${r.text_model}): ${r.text_tok_s} words/sec`);
+    if(r.image_seconds)rows.push(`Image: ${r.image_seconds}s per picture`);
+    $("#benchresult").innerHTML = rows.map(x=>`<div>• ${x}</div>`).join("");
+  }, () => { $("#benchgo").disabled=false; });
+});
+if ($("#cleanupgo")) $("#cleanupgo").addEventListener("click", () => {
+  $("#cleanupgo").disabled=true;
+  runJob("/api/cleanup", {}, $("#cleanmsg"), r => { $("#cleanmsg").textContent = "Freed "+(r.freed||"space")+"."; loadLaptop(); },
+    () => { $("#cleanupgo").disabled=false; });
+});
+document.querySelectorAll('.nav[data-tab="laptop"]').forEach(b=>b.addEventListener("click", loadLaptop));
+document.querySelectorAll('.nav[data-tab="code"]').forEach(b=>b.addEventListener("click", async ()=>{
+  const s=await api("/api/settings"); // show model hint
+}));
