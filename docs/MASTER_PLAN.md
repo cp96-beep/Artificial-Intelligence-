@@ -112,7 +112,8 @@ All remaining ideas below, final polish, then tag v1.0.
 - **Recipes (automation):** one idea → many outputs in a click — Illustrated story (story + cover + narration), Social post pack (caption + hashtags + image), Song starter (lyrics + backing track). Each step independent; a missing model is skipped with a reason and the rest still run. Creative-only, so it works in Guest Mode too.
 - **Recipes batch:** run a recipe on many ideas at once (one per line, up to 20); a failing idea is recorded and the batch keeps going.
 - **Scheduled recipe runs:** schedule a batch for a set time (e.g. overnight); in-app scheduler runs it while the window is open; live task list with cancel.
-- Still to do in-window: crypto tools (owner-gated). Laptop-side (needs the machine): IP-Adapter/ControlNet consistency, headless story→video, RIFE.
+- **Crypto Lab (owner-only):** honest earnings calculator (GPU detect + user-adjustable gross/electricity/net), local wallet storage, enable-toggle off by default, manual setup guide with safety notes. Does NOT auto-mine; hidden in Guest Mode.
+- Laptop-side only (needs the machine): IP-Adapter/ControlNet consistency, headless story→video, RIFE smoothing, OS-level scheduling (runs with app closed).
 
 ## 3. Done in v0.1.0
 Setup wizard (drive choice, hardware-based models, helper downloads); chat and file analysis; coding agent (Aider + Continue); story writer and story → video; image generation, AI edit, background removal, Real-ESRGAN upscale, thumbnails; Wan 2.2 video (1080p, 5/10 s, long continuous videos), trim/join/music/speed/reframe/60 fps/AI upscale; word-highlight captions; Kokoro TTS, Chatterbox cloning, Whisper, voice effects; MusicGen and AudioLDM; model manager, cleanup, updater, privacy check and monitor; CI checks and installer.
