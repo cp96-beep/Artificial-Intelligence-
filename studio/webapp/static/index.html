@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Local AI Studio</title>
 <link rel="icon" type="image/png" href="favicon.png">
+<script>try{var _t=localStorage.getItem("theme")||"enchanted";if(_t!=="enchanted")document.documentElement.setAttribute("data-theme",_t);}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -295,6 +296,11 @@
     <section class="tab" id="tab-settings">
       <header class="bar"><h1>Settings</h1></header>
       <div class="panel">
+        <h3 style="margin:0 0 6px">Appearance</h3>
+        <p class="muted" style="margin:0 0 10px">Pick a colour theme. Each colour comes in a light (white) and a dark (black) version.</p>
+        <div class="themes" id="themepicker"></div>
+      </div>
+      <div class="panel" style="margin-top:18px">
         <label>Chat model</label>
         <select id="setmodel"></select>
         <div style="height:14px"></div>

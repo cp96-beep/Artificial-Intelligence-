@@ -532,3 +532,37 @@ if($("#improvego")) $("#improvego").addEventListener("click", () => {
     () => { $("#improvego").disabled = false; });
 });
 document.querySelectorAll('.nav[data-tab="safety"]').forEach(b => b.addEventListener("click", loadGolden));
+
+/* ---- themes ---- */
+const THEMES = [
+  {id:"enchanted",  name:"Enchanted", a:"#35e0d6", b:"#7b6bff", bg:"#0a1020"},
+  {id:"red-light",  name:"Red · light",  a:"#dc2626", b:"#f87171", bg:"#fff5f5"},
+  {id:"red-dark",   name:"Red · dark",   a:"#ef4444", b:"#f87171", bg:"#120707"},
+  {id:"blue-light", name:"Blue · light", a:"#2563eb", b:"#60a5fa", bg:"#f3f8ff"},
+  {id:"blue-dark",  name:"Blue · dark",  a:"#3b82f6", b:"#60a5fa", bg:"#060a16"},
+  {id:"green-light",name:"Green · light",a:"#16a34a", b:"#4ade80", bg:"#f1fbf4"},
+  {id:"green-dark", name:"Green · dark", a:"#22c55e", b:"#4ade80", bg:"#05120a"},
+  {id:"gold-light", name:"Gold · light", a:"#ca8a04", b:"#facc15", bg:"#fffdf2"},
+  {id:"gold-dark",  name:"Gold · dark",  a:"#eab308", b:"#facc15", bg:"#12100a"},
+];
+function applyTheme(id){
+  if(id==="enchanted") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme", id);
+  try{ localStorage.setItem("theme", id); }catch(e){}
+  document.querySelectorAll("#themepicker .swatch").forEach(s =>
+    s.classList.toggle("active", s.dataset.t === id));
+}
+function renderThemes(){
+  const box = $("#themepicker"); if(!box) return;
+  let cur = "enchanted"; try{ cur = localStorage.getItem("theme")||"enchanted"; }catch(e){}
+  box.innerHTML = "";
+  THEMES.forEach(t => {
+    const d = document.createElement("div");
+    d.className = "swatch" + (t.id===cur?" active":""); d.dataset.t = t.id;
+    d.innerHTML = `<span class="sw-top" style="background:linear-gradient(135deg,${t.a},${t.b})"></span>`+
+                  `<span class="sw-name">${t.name}</span>`;
+    d.addEventListener("click", () => applyTheme(t.id));
+    box.appendChild(d);
+  });
+}
+renderThemes();
