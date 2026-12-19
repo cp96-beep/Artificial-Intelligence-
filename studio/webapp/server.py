@@ -355,6 +355,27 @@ def do_voices():
     return {"voices": voices, "kokoro": has}
 
 
+GPU_HASH = {  # rough reference: GPU name fragment -> (approx MH/s on a common algo, approx power W)
+    "2060": (28, 130), "2070": (37, 160), "2080": (42, 190),
+    "3060": (48, 170), "3070": (60, 200), "3080": (95, 280), "3090": (120, 320),
+    "4060": (46, 130), "4070": (62, 180), "4080": (100, 280), "4090": (130, 330),
+    "1660": (24, 110), "1650": (13, 75),
+}
+
+
+def do_crypto_info():
+    import sysinfo
+    sp = sysinfo.specs()
+    gpu = (sp.get("gpu") or "")
+    mh, watt = 0, 0
+    for frag, (m, w) in GPU_HASH.items():
+        if frag in gpu:
+            mh, watt = m, w
+            break
+    return {"gpu": gpu or "No dedicated GPU detected", "mh": mh, "watt": watt,
+            "known": mh > 0}
+
+
 def do_get_settings():
     s = c.settings()
     try:
@@ -363,7 +384,8 @@ def do_get_settings():
         models = []
     return {"chat_model": s.get("chat_model"), "engine": s.get("engine", "ollama"),
             "voice": s.get("voice"), "voice_speed": s.get("voice_speed", 1.0), "models": models,
-            "voices": do_voices()["voices"]}
+            "voices": do_voices()["voices"],
+            "crypto_wallet": s.get("crypto_wallet", ""), "crypto_enabled": bool(s.get("crypto_enabled"))}
 
 
 def do_set_settings(body):
@@ -372,6 +394,13 @@ def do_set_settings(body):
             c.save_setting(k, body[k])
     if "voice_speed" in body:
         c.save_setting("voice_speed", float(body["voice_speed"]))
+    if "crypto_wallet" in body:
+        w = (body.get("crypto_wallet") or "").strip()
+        if w and (len(w) < 20 or len(w) > 120 or any(ch.isspace() for ch in w)):
+            raise RuntimeError("That does not look like a wallet address.")
+        c.save_setting("crypto_wallet", w)
+    if "crypto_enabled" in body:
+        c.save_setting("crypto_enabled", bool(body["crypto_enabled"]))
     if body.get("engine"):
         name = body["engine"]
         if name not in providers.ENGINES:
@@ -1063,6 +1092,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, do_guest())
         if path == "/api/schedule":
             return self._send(200, do_schedule_list())
+        if path == "/api/crypto":
+            return self._send(200, do_crypto_info())
         m = re.match(r"/api/job/([a-f0-9]+)$", path)
         if m:
             j = JOBS.get(m.group(1))

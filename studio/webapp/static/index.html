@@ -24,6 +24,7 @@
       <button class="nav" data-tab="code">⌨️ Coding</button>
       <button class="nav owner-only" data-tab="catalog">📦 AI Catalog</button>
       <button class="nav owner-only" data-tab="laptop">💻 My Laptop</button>
+      <button class="nav owner-only" data-tab="crypto">💰 Crypto Lab</button>
       <button class="nav owner-only" data-tab="safety">🛡️ Safety</button>
       <button class="nav owner-only" data-tab="settings">⚙️ Settings</button>
     </nav>
@@ -301,6 +302,51 @@
       </div>
     </section>
 
+
+
+    <!-- CRYPTO LAB -->
+    <section class="tab" id="tab-crypto">
+      <header class="bar"><h1>Crypto Lab</h1><span class="pill">owner only · off by default</span></header>
+      <div class="panel">
+        <p class="muted" style="margin:0 0 6px"><b style="color:var(--gold)">Read first.</b> This is an honest estimator and a manual guide — it does <b>not</b> mine on its own. On most home GPUs, after electricity, mining earns very little or loses money, and mining software is often flagged by antivirus and runs the card hot. Decide with the numbers below, and only set up a miner yourself if it makes sense for you.</p>
+      </div>
+      <div class="panel" style="margin-top:18px">
+        <h3 style="margin:0 0 8px">Your hardware</h3>
+        <div id="cryptogpu" class="muted">checking…</div>
+      </div>
+      <div class="panel" style="margin-top:18px">
+        <h3 style="margin:0 0 8px">Rough earnings calculator</h3>
+        <p class="muted" style="margin:0 0 12px">All numbers are yours to set. Look up today's "revenue per MH/s per day" on a site like whattomine.com and type it in — nothing here is a promise.</p>
+        <div class="row">
+          <label>Hashrate (MH/s) <input id="cmh" type="number" value="28" style="width:110px"></label>
+          <label>Power (W) <input id="cwatt" type="number" value="130" style="width:110px"></label>
+          <label>Electricity ($/kWh) <input id="ccost" type="number" step="0.01" value="0.15" style="width:110px"></label>
+          <label>Revenue $/MH/day <input id="crev" type="number" step="0.0001" value="0.003" style="width:120px"></label>
+        </div>
+        <div class="row"><button id="ccalc">Estimate</button></div>
+        <div id="cresult" style="margin-top:12px;font-size:14px"></div>
+      </div>
+      <div class="panel" style="margin-top:18px">
+        <h3 style="margin:0 0 8px">Your wallet (saved on this PC only)</h3>
+        <div class="row">
+          <label>Wallet address <input id="cwallet" type="text" placeholder="paste your receiving address" style="width:320px"></label>
+          <button class="ghost" id="cwalletsave">Save</button>
+        </div>
+        <label class="check" style="margin-top:12px"><input type="checkbox" id="cenabled"> Enable crypto features in this app</label>
+        <div class="progress" id="cmsg"></div>
+      </div>
+      <div class="panel" style="margin-top:18px">
+        <h3 style="margin:0 0 8px">Manual setup guide</h3>
+        <ol class="muted" style="margin:0;padding-left:20px;line-height:1.9">
+          <li>Check the calculator above is actually profitable after electricity before doing anything.</li>
+          <li>Pick a reputable miner for your card (e.g. an open-source GPU miner) and download it <b>only</b> from its official site.</li>
+          <li>Your antivirus may flag miners — only allow it if you trust the source; never disable antivirus on advice from a random site.</li>
+          <li>Paste your wallet address into the miner's config, pick a mining pool, and set a conservative power/temperature limit to protect the card.</li>
+          <li>Run it manually and watch temperatures for the first hour. Stop if the card runs hot or the room gets warm.</li>
+          <li>This app keeps your wallet address locally and never sends it anywhere.</li>
+        </ol>
+      </div>
+    </section>
 
     <!-- SAFETY -->
     <section class="tab" id="tab-safety">

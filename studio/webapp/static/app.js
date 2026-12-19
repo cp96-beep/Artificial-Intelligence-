@@ -683,3 +683,36 @@ if($("#schedadd")) $("#schedadd").addEventListener("click", async () => {
 });
 document.querySelectorAll('.nav[data-tab="recipes"]').forEach(b => b.addEventListener("click", loadSched));
 setInterval(() => { if($("#tab-recipes") && $("#tab-recipes").classList.contains("active")) loadSched(); }, 5000);
+
+/* ---- crypto lab ---- */
+async function loadCrypto(){
+  const g = await api("/api/crypto");
+  if($("#cryptogpu")) $("#cryptogpu").innerHTML = g.known
+    ? `${g.gpu} — rough estimate <b>${g.mh} MH/s</b> at about <b>${g.watt} W</b>. Adjust below with real numbers.`
+    : `${g.gpu}. No reference hashrate — enter your card's real figures below.`;
+  if(g.mh && $("#cmh")){ $("#cmh").value = g.mh; $("#cwatt").value = g.watt; }
+  const s = await api("/api/settings");
+  if($("#cwallet")) $("#cwallet").value = s.crypto_wallet || "";
+  if($("#cenabled")) $("#cenabled").checked = !!s.crypto_enabled;
+}
+function cryptoCalc(){
+  const mh=+$("#cmh").value, watt=+$("#cwatt").value, cost=+$("#ccost").value, rev=+$("#crev").value;
+  const gross = mh*rev;
+  const power = (watt/1000)*24*cost;
+  const net = gross - power;
+  const col = net>0 ? "var(--good)" : "var(--bad)";
+  $("#cresult").innerHTML =
+    `Gross: <b>$${gross.toFixed(2)}/day</b> &nbsp; Electricity: <b>$${power.toFixed(2)}/day</b><br>`+
+    `<span style="color:${col};font-size:16px">Net: $${net.toFixed(2)}/day &nbsp;(~$${(net*30).toFixed(2)}/month)</span>`+
+    (net<=0 ? '<div class="muted" style="margin-top:6px">At these numbers it loses money — mining is not worth it here.</div>' : '');
+}
+if($("#ccalc")) $("#ccalc").addEventListener("click", cryptoCalc);
+if($("#cwalletsave")) $("#cwalletsave").addEventListener("click", async () => {
+  const r = await api("/api/settings", {crypto_wallet:$("#cwallet").value.trim()});
+  $("#cmsg").textContent = r.ok ? "Wallet saved ✓" : ("⚠ " + (r.error||""));
+});
+if($("#cenabled")) $("#cenabled").addEventListener("change", async () => {
+  await api("/api/settings", {crypto_enabled:$("#cenabled").checked});
+  $("#cmsg").textContent = $("#cenabled").checked ? "Crypto features enabled." : "Crypto features off.";
+});
+document.querySelectorAll('.nav[data-tab="crypto"]').forEach(b => b.addEventListener("click", loadCrypto));
