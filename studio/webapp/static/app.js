@@ -268,3 +268,12 @@ $("#musicgo").addEventListener("click", () => {
     r => { if (r && r.audio) $("#musicresult").innerHTML = `<audio src="${r.audio}" controls style="margin-top:14px;width:100%"></audio>`; },
     () => { $("#musicgo").disabled = false; });
 });
+
+
+/* ---- stop + outputs ---- */
+$("#stopbtn").addEventListener("click", async () => {
+  $("#stopbtn").textContent = "Stopping…";
+  await api("/api/stop"); 
+  setTimeout(() => { $("#stopbtn").textContent = "⏹ Stop"; }, 1200);
+});
+$("#openout").addEventListener("click", () => api("/api/open-outputs"));

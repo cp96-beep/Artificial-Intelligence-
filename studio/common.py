@@ -272,6 +272,20 @@ def burn_subtitles(video, srt, out, extra_audio_args=None):
 
 
 # ------------------------------------------------------------------ ComfyUI (image / video AI)
+COMFY_PROC = [None]
+
+
+def stop_comfy():
+    """Stop the image/video engine (used by the Stop button)."""
+    proc = COMFY_PROC[0]
+    if proc is not None and proc.poll() is None:
+        try:
+            proc.terminate()
+        except Exception:
+            pass
+    COMFY_PROC[0] = None
+
+
 class Comfy:
     def __init__(self):
         self.url = settings()["comfy_url"].rstrip("/")
@@ -301,7 +315,7 @@ class Comfy:
         kwargs = {}
         if sys.platform.startswith("win"):
             kwargs["creationflags"] = 0x08000000  # no extra window
-        subprocess.Popen([str(py), "main.py", *flags], cwd=comfy_dir, stdout=log, stderr=log, **kwargs)
+        COMFY_PROC[0] = subprocess.Popen([str(py), "main.py", *flags], cwd=comfy_dir, stdout=log, stderr=log, **kwargs)
         for _ in range(180):
             time.sleep(2)
             if self.alive():

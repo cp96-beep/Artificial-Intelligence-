@@ -452,6 +452,23 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True})
         if path == "/api/status":
             return self._send(200, do_status())
+        if path == "/api/stop":
+            try:
+                c.stop_comfy()
+            except Exception:
+                pass
+            for j in JOBS.values():
+                if j["status"] == "running":
+                    j["status"] = "error"; j["error"] = "Stopped by you."
+            return self._send(200, {"ok": True})
+        if path == "/api/open-outputs":
+            try:
+                c.OUTPUTS.mkdir(parents=True, exist_ok=True)
+                if sys.platform.startswith("win"):
+                    os.startfile(str(c.OUTPUTS))  # noqa
+                return self._send(200, {"ok": True})
+            except Exception as e:
+                return self._send(200, {"error": str(e)})
         if path == "/api/models":
             return self._send(200, do_models())
         if path == "/api/voices":

@@ -73,3 +73,8 @@ button.ghost{background:var(--glass);border:1px solid var(--line);color:var(--tx
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:16px}
 .grid img{width:100%;border-radius:12px;border:1px solid var(--line);cursor:pointer;transition:.15s}
 .grid img:hover{transform:scale(1.02);border-color:var(--accent)}
+
+.footer{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+.footbtns{display:flex;gap:8px}
+button.small{padding:7px 10px;font-size:12.5px;flex:1}
+#stopbtn{background:rgba(255,107,107,.15);border-color:rgba(255,107,107,.4);color:#ffb4b4}
