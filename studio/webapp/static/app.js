@@ -367,21 +367,30 @@ async function loadChars(){
   const r = await api("/api/characters");
   const sel = $("#imgchar"); if(!sel) return;
   sel.innerHTML = '<option value="">None</option>';
-  (r.characters||[]).forEach(ch => { const o=document.createElement("option"); o.value=ch.id; o.textContent=`${ch.name} (${ch.kind})`; sel.appendChild(o); });
+  (r.characters||[]).forEach(ch => { const o=document.createElement("option"); o.value=ch.id; o.textContent=`${ch.name} (${ch.kind})${ch.has_ref?" ★":""}`; sel.appendChild(o); });
 }
 loadChars();
 if ($("#imgsavechar")) $("#imgsavechar").addEventListener("click", async () => {
   const name = prompt("Name this character / style:"); if(!name) return;
   const description = $("#imgprompt").value.trim();
   const seed = $("#imgseed").value || "";
-  await api("/api/save-character", {name, description, seed, kind:"character"});
+  const refimg = $("#imgref") ? await fileToDataURL($("#imgref")) : null;
+  await api("/api/save-character", {name, description, seed, kind:"character", ref_image:refimg});
   loadChars(); $("#imgprogress").textContent = `Saved "${name}" — pick it from Character / Style to reuse the same look.`;
 });
+if($("#imgref")) $("#imgref").addEventListener("change", async () => {
+  const u = await fileToDataURL($("#imgref"));
+  $("#imgrefpreview").innerHTML = u ? `<img src="${u}" style="max-height:140px;margin-top:10px;border-radius:10px;border:1px solid var(--line)">` : "";
+});
+if($("#imgrefclear")) $("#imgrefclear").addEventListener("click", () => { $("#imgref").value=""; $("#imgrefpreview").innerHTML=""; });
+
 /* feed character + seed into image generate (wrap existing handler body) */
 const _imgGo = $("#imggo").onclick;
 $("#imggo").onclick = async () => {
   const b = _imgBody(); b.seed = $("#imgseed") ? $("#imgseed").value : "";
   b.character = $("#imgchar") ? $("#imgchar").value : "";
+  const refimg = $("#imgref") ? await fileToDataURL($("#imgref")) : null;
+  if (refimg){ b.ref_image = refimg; b.ref_strength = parseFloat($("#imgrefstrength").value); }
   if (!b.prompt){ $("#imgprogress").textContent = "Describe the picture first."; return; }
   $("#imggo").disabled = true; $("#imggrid").innerHTML = "";
   runJob("/api/image", b, $("#imgprogress"),

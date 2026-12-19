@@ -81,6 +81,14 @@
           <button class="ghost" id="imgsavechar">Save as character</button>
           <button id="imggo">Generate</button>
         </div>
+        <label style="margin-top:14px">Reference image (optional) — keep this subject / look</label>
+        <div class="row" style="margin-top:6px">
+          <input type="file" id="imgref" accept="image/*">
+          <label>How close <select id="imgrefstrength"><option value="0.35">Very close</option><option value="0.55" selected>Close</option><option value="0.75">Loose</option></select></label>
+          <button class="ghost small" id="imgrefclear" style="flex:0 0 auto">Clear</button>
+        </div>
+        <div id="imgrefpreview"></div>
+        <p class="muted" style="font-size:12px;margin-top:4px">Uses your picture as a starting point (works now). Full face-locking comes after installing the IP-Adapter pack from AI Catalog.</p>
         <div class="progress" id="imgprogress"></div>
         <div class="grid" id="imggrid"></div>
       </div>

@@ -158,12 +158,36 @@ def do_image(body, progress):
             seed = ch.get("seed")
     d = c.new_output_dir("images", prompt)
     (d / "prompt.txt").write_text(prompt, encoding="utf-8")
+    # reference image: use it as an img2img starting point to keep the subject/look.
+    # Works on plain ComfyUI today; full IP-Adapter face-locking comes once those nodes are installed.
+    ref_name = None
+    ref_denoise = 1.0
+    ref_src = body.get("ref_image")
+    if not ref_src and ch and ch.get("ref_file") and Path(ch["ref_file"]).exists():
+        ref_src = "file:" + ch["ref_file"]
+    if ref_src:
+        try:
+            if ref_src.startswith("file:"):
+                ref_path = Path(ref_src[5:])
+            else:
+                ref_path = _decode_dataurl(ref_src, d / "reference.png")
+            ref_name = comfy.upload(ref_path)
+            # strength 0..1 = how much freedom to change it; keep 0.35..0.85
+            strength = float(body.get("ref_strength", 0.65))
+            ref_denoise = max(0.2, min(0.95, strength))
+        except Exception as e:
+            progress("Reference image skipped: " + str(e)[:60])
+            ref_name = None
     urls = []
     for i in range(count):
         progress(f"Making picture {i + 1} of {count} (quality: {body.get('quality','standard')})...")
         this_seed = (seed + i) if seed is not None else None
         neg = c.NEGATIVE + ((", " + body["negative"]) if body.get("negative") else "")
-        files = comfy.run(c.image_workflow(ckpt, prompt, negative=neg, width=w, height=h, steps=steps, seed=this_seed), d)
+        if ref_name:
+            files = comfy.run(c.image_workflow(ckpt, prompt, negative=neg, width=w, height=h, steps=steps,
+                                               seed=this_seed, input_image=ref_name, denoise=ref_denoise), d)
+        else:
+            files = comfy.run(c.image_workflow(ckpt, prompt, negative=neg, width=w, height=h, steps=steps, seed=this_seed), d)
         for f in files:
             u = _serve_path(f)
             if u:
@@ -707,8 +731,14 @@ def do_install(body, progress):
     return {"ok": True, "log": buf.getvalue()[-400:]}
 
 
+def _char_public(x):
+    return {"id": x["id"], "name": x["name"], "kind": x.get("kind", "character"),
+            "description": x.get("description", ""), "seed": x.get("seed"),
+            "has_ref": bool(x.get("ref_file"))}
+
+
 def do_characters():
-    return {"characters": _load_chars()}
+    return {"characters": [_char_public(x) for x in _load_chars()]}
 
 
 def do_save_character(body):
@@ -717,19 +747,31 @@ def do_save_character(body):
     if not name:
         return {"error": "Name required."}
     import random
+    ref_file = ""
+    if body.get("ref_image"):
+        try:
+            rd = c.ROOT / "characters_ref"
+            rd.mkdir(parents=True, exist_ok=True)
+            dest = rd / (uuid.uuid4().hex[:8] + ".png")
+            _decode_dataurl(body["ref_image"], dest)
+            ref_file = str(dest)
+        except Exception:
+            ref_file = ""
     item = {"id": uuid.uuid4().hex[:8], "name": name, "kind": body.get("kind", "character"),
             "description": (body.get("description") or "").strip(),
+            "ref_file": ref_file,
             "seed": int(body.get("seed") or random.randint(1, 2**31))}
     chars = [x for x in chars if x["name"] != name] + [item]
     CHARS_FILE.parent.mkdir(parents=True, exist_ok=True)
     CHARS_FILE.write_text(json.dumps(chars, indent=2), encoding="utf-8")
-    return {"ok": True, "characters": chars}
+    return {"ok": True, "characters": [_char_public(x) for x in chars]}
 
 
 def do_delete_character(body):
     chars = [x for x in _load_chars() if x["id"] != body.get("id")]
     CHARS_FILE.write_text(json.dumps(chars, indent=2), encoding="utf-8")
-    return {"ok": True, "characters": chars}
+    _pub = [_char_public(x) for x in chars]
+    return {"ok": True, "characters": _pub}
 
 
 def _run_recipe(rid, idea, progress):
