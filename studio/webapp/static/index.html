@@ -22,6 +22,7 @@
       <button class="nav" data-tab="code">⌨️ Coding</button>
       <button class="nav" data-tab="catalog">📦 AI Catalog</button>
       <button class="nav" data-tab="laptop">💻 My Laptop</button>
+      <button class="nav" data-tab="safety">🛡️ Safety</button>
       <button class="nav" data-tab="settings">⚙️ Settings</button>
     </nav>
     <div class="footer">
@@ -255,6 +256,38 @@
         <div id="diskinfo" class="muted">Loading…</div>
         <div id="modellist" style="margin-top:12px"></div>
         <div class="row"><button class="ghost" id="cleanupgo">Clean up space</button><span class="progress" id="cleanmsg" style="margin:0"></span></div>
+      </div>
+    </section>
+
+
+    <!-- SAFETY -->
+    <section class="tab" id="tab-safety">
+      <header class="bar"><h1>Safety</h1><span class="pill">you are always in control</span></header>
+      <div class="panel">
+        <h3 style="margin:0 0 8px">Stop everything</h3>
+        <p class="muted" style="margin:0 0 12px">One click halts all running work — image, video, voice, music and helpers. Nothing is deleted and nothing is sent anywhere.</p>
+        <button id="panicbtn" style="background:linear-gradient(135deg,#ff7a7a,#b84a8a);box-shadow:0 0 18px rgba(255,122,122,.4);font-size:15px;padding:14px 26px">⏹ Stop everything now</button>
+        <div class="progress" id="panicmsg"></div>
+      </div>
+      <div class="panel" style="margin-top:18px">
+        <h3 style="margin:0 0 8px">Golden Copy</h3>
+        <p class="muted" style="margin:0 0 12px">A saved, known-good copy of the app and your settings. If anything ever breaks, come back to it. Only the app's own files are copied — never your personal files.</p>
+        <div class="row">
+          <button id="goldenmake">Save a Golden Copy now</button>
+          <button class="ghost" id="goldenrestore">Restore my settings</button>
+        </div>
+        <div class="progress" id="goldenmsg"></div>
+        <div id="goldeninfo" class="muted" style="font-size:12.5px;margin-top:6px"></div>
+      </div>
+      <div class="panel" style="margin-top:18px">
+        <h3 style="margin:0 0 8px">Self-Improve <span class="muted" style="font-size:12.5px">(review only)</span></h3>
+        <p class="muted" style="margin:0 0 12px">The AI can suggest one small, safe improvement in writing. It never changes its own code — you read the idea and decide. Suggestions that would weaken privacy or safety are refused.</p>
+        <div class="row">
+          <label>Area <input id="improvearea" type="text" placeholder="image quality / the video tab / speed" style="width:240px"></label>
+          <button id="improvego">Suggest an improvement</button>
+        </div>
+        <div class="progress" id="improvemsg2"></div>
+        <div class="msg ai" id="improveout" style="max-width:100%;white-space:pre-wrap;display:none;margin-top:12px"></div>
       </div>
     </section>
 

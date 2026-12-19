@@ -682,6 +682,9 @@ def worker_python(venv):
     return None
 
 
+WORKER_PROCS = []
+
+
 def run_worker(venv, script, args):
     """Run studio/workers/<script> inside ROOT/<venv> (voice cloning, music, sound effects)."""
     py = worker_python(venv)
@@ -691,9 +694,87 @@ def run_worker(venv, script, args):
     job = ROOT / "outputs" / "_job.json"
     job.parent.mkdir(parents=True, exist_ok=True)
     job.write_text(json.dumps(args), encoding="utf-8")
-    res = subprocess.run([str(py), str(STUDIO_DIR / "workers" / script), str(job)], env=os.environ.copy())
-    job.unlink(missing_ok=True)
-    return res.returncode == 0
+    proc = subprocess.Popen([str(py), str(STUDIO_DIR / "workers" / script), str(job)], env=os.environ.copy())
+    WORKER_PROCS.append(proc)
+    try:
+        proc.wait()
+    finally:
+        try:
+            WORKER_PROCS.remove(proc)
+        except ValueError:
+            pass
+        job.unlink(missing_ok=True)
+    return proc.returncode == 0
+
+
+def stop_all():
+    """Panic / kill switch: stop the image-video engine and every running helper at once.
+    Nothing of the owner's is deleted or sent anywhere - this only halts work in progress."""
+    stopped = 0
+    try:
+        if COMFY_PROC[0] is not None and COMFY_PROC[0].poll() is None:
+            stopped += 1
+    except Exception:
+        pass
+    stop_comfy()
+    for p in list(WORKER_PROCS):
+        try:
+            if p.poll() is None:
+                p.terminate()
+                stopped += 1
+        except Exception:
+            pass
+    return stopped
+
+
+# ---------------------------------------------------------------- Golden Copy
+def golden_dir():
+    return ROOT / "golden"
+
+
+def golden_info():
+    g = golden_dir()
+    zf = g / "app.zip"
+    st = g / "settings.json"
+    if not zf.exists():
+        return {"exists": False}
+    import datetime
+    return {"exists": True,
+            "when": datetime.datetime.fromtimestamp(zf.stat().st_mtime).strftime("%Y-%m-%d %H:%M"),
+            "size_mb": round(zf.stat().st_size / 1e6, 1),
+            "has_settings": st.exists()}
+
+
+def golden_make():
+    """Save an untouched copy of the app's own code + current settings, so the owner can always get back
+    to a known-good version. Does not touch or read the owner's personal files."""
+    import zipfile
+    g = golden_dir()
+    g.mkdir(parents=True, exist_ok=True)
+    # settings
+    sf = SETTINGS_FILE if 'SETTINGS_FILE' in globals() else (ROOT / "settings.json")
+    if Path(sf).exists():
+        shutil.copy2(sf, g / "settings.json")
+    # app code (the studio folder itself) - skip caches
+    zf = g / "app.zip"
+    base = STUDIO_DIR
+    with zipfile.ZipFile(zf, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in base.rglob("*"):
+            if f.is_file() and "__pycache__" not in f.parts and f.suffix not in (".pyc",):
+                z.write(f, f.relative_to(base.parent))
+    return golden_info()
+
+
+def golden_restore_settings():
+    """Bring back the settings from the Golden Copy (instant, safe). App code is restored manually from
+    golden/app.zip so a running program is never overwritten underneath itself."""
+    g = golden_dir()
+    st = g / "settings.json"
+    if not st.exists():
+        raise RuntimeError("No Golden Copy settings saved yet.")
+    sf = SETTINGS_FILE if 'SETTINGS_FILE' in globals() else (ROOT / "settings.json")
+    shutil.copy2(st, sf)
+    return True
 
 
 def folder_size(path):

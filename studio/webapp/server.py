@@ -609,6 +609,44 @@ def _load_chars():
         return []
 
 
+def do_panic():
+    """Stop every running job immediately. Deletes nothing, sends nothing."""
+    n = c.stop_all()
+    for j in JOBS.values():
+        if j["status"] == "running":
+            j["status"] = "error"
+            j["error"] = "Stopped by you (kill switch)."
+    return {"ok": True, "stopped": n}
+
+
+def do_golden():
+    return c.golden_info()
+
+
+def do_golden_make(progress):
+    progress("Saving a safe copy of the app and your settings...")
+    return c.golden_make()
+
+
+def do_golden_restore():
+    c.golden_restore_settings()
+    return {"ok": True, "note": "Settings restored. To restore app code, unzip golden/app.zip over the studio folder."}
+
+
+def do_suggest_improvement(body, progress):
+    """Self-Improve, review-only. The AI suggests ONE small, safe improvement in writing.
+    It never edits its own code - the owner reads the idea and decides."""
+    area = (body.get("area") or "the app in general").strip()
+    progress("Thinking of one safe improvement...")
+    sys_p = ("You are helping improve a private, offline AI studio app. Suggest ONE small, concrete, SAFE "
+             "improvement. Never suggest anything that sends data out, weakens privacy, or removes safety limits. "
+             "Answer in plain language: what to change, why it helps, and roughly how. Keep it short.")
+    text = c.llm(f"Area to improve: {area}", sys_p, stream=False)
+    d = c.new_output_dir("improvements", area)
+    (d / "suggestion.md").write_text(text, encoding="utf-8")
+    return {"text": text, "folder": str(d)}
+
+
 def do_catalog():
     import catalog, sysinfo
     sp = sysinfo.specs()
@@ -738,6 +776,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"job": run_bg(lambda prog: do_sfx(body, prog))})
             if path == "/api/narrate":
                 return self._send(200, {"job": run_bg(lambda prog: do_narrate(body, prog))})
+            if path == "/api/panic":
+                return self._send(200, do_panic())
+            if path == "/api/golden-make":
+                return self._send(200, {"job": run_bg(lambda prog: do_golden_make(prog))})
+            if path == "/api/golden-restore":
+                return self._send(200, do_golden_restore())
+            if path == "/api/suggest-improvement":
+                return self._send(200, {"job": run_bg(lambda prog: do_suggest_improvement(body, prog))})
             if path == "/api/benchmark":
                 return self._send(200, {"job": run_bg(lambda prog: do_benchmark(prog))})
             if path == "/api/delete-model":
@@ -799,6 +845,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, do_catalog())
         if path == "/api/engines":
             return self._send(200, do_engines())
+        if path == "/api/golden":
+            return self._send(200, do_golden())
         m = re.match(r"/api/job/([a-f0-9]+)$", path)
         if m:
             j = JOBS.get(m.group(1))

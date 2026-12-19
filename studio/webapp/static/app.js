@@ -499,3 +499,36 @@ if($("#sfxgo")) $("#sfxgo").addEventListener("click", () => {
              a.style.cssText="margin:8px 8px 0 0;width:100%;max-width:340px"; $("#sfxresult").appendChild(a); }); },
     () => { $("#sfxgo").disabled = false; });
 });
+
+/* ---- safety ---- */
+async function loadGolden(){
+  if(!$("#goldeninfo")) return;
+  const g = await api("/api/golden");
+  $("#goldeninfo").innerHTML = g.exists
+    ? `Last Golden Copy: <b>${g.when}</b> (${g.size_mb} MB)${g.has_settings?" · settings saved":""}`
+    : "No Golden Copy saved yet.";
+}
+if($("#panicbtn")) $("#panicbtn").addEventListener("click", async () => {
+  $("#panicmsg").textContent = "Stopping…";
+  const r = await api("/api/panic", {});
+  $("#panicmsg").textContent = r.ok ? `Stopped. ${r.stopped} task(s) halted.` : ("⚠ " + (r.error||""));
+  refreshStatus();
+});
+if($("#goldenmake")) $("#goldenmake").addEventListener("click", () => {
+  $("#goldenmake").disabled = true;
+  runJob("/api/golden-make", {}, $("#goldenmsg"),
+    () => { $("#goldenmsg").textContent = "Golden Copy saved ✓"; loadGolden(); },
+    () => { $("#goldenmake").disabled = false; });
+});
+if($("#goldenrestore")) $("#goldenrestore").addEventListener("click", async () => {
+  if(!confirm("Restore your settings from the Golden Copy?")) return;
+  const r = await api("/api/golden-restore", {});
+  $("#goldenmsg").textContent = r.ok ? ("Restored ✓ " + (r.note||"")) : ("⚠ " + (r.error||""));
+});
+if($("#improvego")) $("#improvego").addEventListener("click", () => {
+  $("#improvego").disabled = true; $("#improveout").style.display = "none";
+  runJob("/api/suggest-improvement", {area:$("#improvearea").value.trim()}, $("#improvemsg2"),
+    r => { if(r && r.text){ $("#improveout").textContent = r.text; $("#improveout").style.display = "block"; } },
+    () => { $("#improvego").disabled = false; });
+});
+document.querySelectorAll('.nav[data-tab="safety"]').forEach(b => b.addEventListener("click", loadGolden));
