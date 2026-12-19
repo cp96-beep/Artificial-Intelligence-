@@ -566,3 +566,43 @@ function renderThemes(){
   });
 }
 renderThemes();
+/* ---- guest mode ---- */
+function showChatTab(){
+  const chat = document.querySelector('.nav[data-tab="chat"]');
+  if(chat) chat.click();
+}
+function applyGuest(on){
+  document.body.classList.toggle("guest", on);
+  document.querySelectorAll(".owner-only").forEach(b => { b.style.display = on ? "none" : ""; });
+  const ban = $("#guestbanner"); if(ban) ban.style.display = on ? "block" : "none";
+  const ex = $("#guestexit"); if(ex) ex.style.display = on ? "block" : "none";
+  // if a now-hidden tab is active, fall back to Chat
+  if(on){
+    const act = document.querySelector(".nav.active");
+    if(act && act.classList.contains("owner-only")) showChatTab();
+  }
+}
+async function loadGuest(){
+  try{ const g = await api("/api/guest"); applyGuest(!!g.on); return g; }catch(e){ return {}; }
+}
+if($("#guestsetpin")) $("#guestsetpin").addEventListener("click", async () => {
+  const pin = $("#guestpin").value.trim();
+  const r = await api("/api/guest-setpin", {pin});
+  $("#guestmsg").textContent = r.ok ? (r.has_pin ? "PIN saved ✓" : "PIN cleared") : ("⚠ " + (r.error||""));
+  if(r.ok) $("#guestpin").value = "";
+});
+if($("#gueston")) $("#gueston").addEventListener("click", async () => {
+  const g = await api("/api/guest");
+  if(!g.has_pin && !confirm("No PIN is set — anyone will be able to switch Guest Mode off. Turn it on anyway?")) return;
+  const r = await api("/api/guest-on", {});
+  if(r.ok){ applyGuest(true); showChatTab(); }
+});
+if($("#guestexit")) $("#guestexit").addEventListener("click", async () => {
+  const g = await api("/api/guest");
+  let pin = "";
+  if(g.has_pin){ pin = prompt("Enter the owner PIN to exit Guest Mode:") || ""; if(!pin) return; }
+  const r = await api("/api/guest-off", {pin});
+  if(r.ok) applyGuest(false);
+  else alert(r.error || "Could not exit Guest Mode.");
+});
+loadGuest();

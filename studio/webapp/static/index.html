@@ -21,10 +21,10 @@
       <button class="nav" data-tab="story">📖 Stories</button>
       <button class="nav" data-tab="music">🎵 Music</button>
       <button class="nav" data-tab="code">⌨️ Coding</button>
-      <button class="nav" data-tab="catalog">📦 AI Catalog</button>
-      <button class="nav" data-tab="laptop">💻 My Laptop</button>
-      <button class="nav" data-tab="safety">🛡️ Safety</button>
-      <button class="nav" data-tab="settings">⚙️ Settings</button>
+      <button class="nav owner-only" data-tab="catalog">📦 AI Catalog</button>
+      <button class="nav owner-only" data-tab="laptop">💻 My Laptop</button>
+      <button class="nav owner-only" data-tab="safety">🛡️ Safety</button>
+      <button class="nav owner-only" data-tab="settings">⚙️ Settings</button>
     </nav>
     <div class="footer">
       <div class="status" id="status">
@@ -34,10 +34,12 @@
         <button class="ghost small" id="openout">📂 Outputs</button>
         <button class="ghost small" id="stopbtn">⏹ Stop</button>
       </div>
+      <button class="ghost small" id="guestexit" style="display:none;border-color:var(--gold);color:var(--gold)">🔒 Exit Guest Mode</button>
     </div>
   </aside>
 
   <main>
+    <div id="guestbanner" style="display:none;background:rgba(var(--gold-rgb),.14);border-bottom:1px solid var(--line);color:var(--gold);padding:8px 26px;font-size:13px;font-weight:600">🔒 Guest Mode is on — the owner's settings, models and safety tools are locked. Creative tools are open.</div>
     <!-- CHAT -->
     <section class="tab active" id="tab-chat">
       <header class="bar"><h1>Chat</h1><span class="pill" id="chatmodel">—</span></header>
@@ -289,6 +291,19 @@
         </div>
         <div class="progress" id="improvemsg2"></div>
         <div class="msg ai" id="improveout" style="max-width:100%;white-space:pre-wrap;display:none;margin-top:12px"></div>
+      </div>
+      <div class="panel" style="margin-top:18px">
+        <h3 style="margin:0 0 8px">Guest Mode</h3>
+        <p class="muted" style="margin:0 0 12px">Let someone else use the creative tools (chat, images, video, voice, music) without touching your settings, models, installs or safety controls. They can't leave Guest Mode without your PIN.</p>
+        <div class="row">
+          <label>Owner PIN (digits) <input id="guestpin" type="password" placeholder="set a 4+ digit PIN" style="width:200px"></label>
+          <button class="ghost" id="guestsetpin">Save PIN</button>
+        </div>
+        <div class="row">
+          <button id="gueston">Turn on Guest Mode</button>
+          <span class="progress" id="guestmsg" style="margin:0"></span>
+        </div>
+        <p class="muted" style="font-size:12.5px;margin-top:8px">Set a PIN first — without one, anyone can switch Guest Mode off.</p>
       </div>
     </section>
 

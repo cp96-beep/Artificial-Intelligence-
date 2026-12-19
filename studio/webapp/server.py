@@ -13,6 +13,7 @@ import threading
 import time
 import traceback
 import uuid
+import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
@@ -702,6 +703,45 @@ def do_delete_character(body):
     return {"ok": True, "characters": chars}
 
 
+# ------------------------------------------------------------------ Guest Mode
+OWNER_ONLY = {
+    "/api/settings", "/api/delete-model", "/api/install", "/api/cleanup",
+    "/api/golden-make", "/api/golden-restore", "/api/suggest-improvement",
+    "/api/open-agent", "/api/save-character", "/api/delete-character", "/api/guest-setpin",
+}
+
+
+def _pin_hash(pin):
+    return hashlib.sha256(("localai-guest:" + (pin or "")).encode("utf-8")).hexdigest()
+
+
+def do_guest():
+    s = c.settings()
+    return {"on": bool(s.get("guest_mode")), "has_pin": bool(s.get("guest_pin"))}
+
+
+def do_guest_on():
+    c.save_setting("guest_mode", True)
+    return {"ok": True, "on": True}
+
+
+def do_guest_off(body):
+    s = c.settings()
+    stored = s.get("guest_pin")
+    if stored and _pin_hash(body.get("pin", "")) != stored:
+        return {"ok": False, "error": "Wrong PIN."}
+    c.save_setting("guest_mode", False)
+    return {"ok": True, "on": False}
+
+
+def do_guest_setpin(body):
+    pin = (body.get("pin") or "").strip()
+    if pin and (len(pin) < 4 or not pin.isdigit()):
+        raise RuntimeError("PIN must be at least 4 digits.")
+    c.save_setting("guest_pin", _pin_hash(pin) if pin else "")
+    return {"ok": True, "has_pin": bool(pin)}
+
+
 # ------------------------------------------------------------------ HTTP
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -748,6 +788,14 @@ class Handler(BaseHTTPRequestHandler):
         path = unquote(urlparse(self.path).path)
         body = self._body()
         try:
+            if c.settings().get("guest_mode") and path in OWNER_ONLY:
+                return self._send(200, {"error": "Guest Mode is on. Ask the owner to exit it first."})
+            if path == "/api/guest-on":
+                return self._send(200, do_guest_on())
+            if path == "/api/guest-off":
+                return self._send(200, do_guest_off(body))
+            if path == "/api/guest-setpin":
+                return self._send(200, do_guest_setpin(body))
             if path == "/api/chat":
                 return self._send(200, do_chat(body))
             if path == "/api/improve":
@@ -847,6 +895,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, do_engines())
         if path == "/api/golden":
             return self._send(200, do_golden())
+        if path == "/api/guest":
+            return self._send(200, do_guest())
         m = re.match(r"/api/job/([a-f0-9]+)$", path)
         if m:
             j = JOBS.get(m.group(1))
