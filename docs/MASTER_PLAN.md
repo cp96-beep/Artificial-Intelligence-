@@ -109,7 +109,8 @@ All remaining ideas below, final polish, then tag v1.0.
 - **Safety tab:** Stop-everything kill switch (halts ComfyUI + all helpers; deletes/sends nothing); Golden Copy (save app code + settings, restore settings instantly, app-only); Self-Improve (review-only — AI suggests one safe improvement in writing, never edits its own code).
 - Still on the laptop (needs the machine): headless story→video pipeline, IP-Adapter/ControlNet consistency, RIFE smoothing.
 - **Guest Mode:** hand the app to someone else behind an owner PIN. While on, owner-only endpoints (settings, model install/delete, cleanup, Golden Copy, Self-Improve, coding agent, character save/delete, PIN change) are refused server-side; creative tools stay open; owner-only tabs hidden with a lock banner + Exit button; can't be switched off without the PIN.
-- Still to do in-window: automation/recipes (one idea → many formats, batch, scheduled); crypto tools.
+- **Recipes (automation):** one idea → many outputs in a click — Illustrated story (story + cover + narration), Social post pack (caption + hashtags + image), Song starter (lyrics + backing track). Each step independent; a missing model is skipped with a reason and the rest still run. Creative-only, so it works in Guest Mode too.
+- Still to do in-window: batch/scheduled recipe runs; crypto tools (owner-gated).
 
 ## 3. Done in v0.1.0
 Setup wizard (drive choice, hardware-based models, helper downloads); chat and file analysis; coding agent (Aider + Continue); story writer and story → video; image generation, AI edit, background removal, Real-ESRGAN upscale, thumbnails; Wan 2.2 video (1080p, 5/10 s, long continuous videos), trim/join/music/speed/reframe/60 fps/AI upscale; word-highlight captions; Kokoro TTS, Chatterbox cloning, Whisper, voice effects; MusicGen and AudioLDM; model manager, cleanup, updater, privacy check and monitor; CI checks and installer.
