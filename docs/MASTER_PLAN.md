@@ -103,6 +103,10 @@ All remaining ideas below, final polish, then tag v1.0.
 - **Character / Style + Seed (basic consistency):** save a look (description + seed) and reuse it; lock the seed to reproduce. Full IP-Adapter/reference-image consistency = later (needs ComfyUI node install on the laptop).
 - **Negative prompts** for image + video; **video Motion control** (subtle/normal/strong).
 - **Prompt helper:** clickable prompt chips, example prompts, and an "Improve my prompt" button on image + video.
+- **Settings engine switcher:** pick the text AI engine (9 local engines) in-window with live running status; localhost-only address guard kept.
+- **Music tab sound effects:** AudioLDM sound-effects generator alongside MusicGen.
+- **Stories "Read aloud":** narrate the written story with the local voice (TTS).
+- Still on the laptop (needs the machine): headless story→video pipeline, IP-Adapter/ControlNet consistency, RIFE smoothing.
 
 ## 3. Done in v0.1.0
 Setup wizard (drive choice, hardware-based models, helper downloads); chat and file analysis; coding agent (Aider + Continue); story writer and story → video; image generation, AI edit, background removal, Real-ESRGAN upscale, thumbnails; Wan 2.2 video (1080p, 5/10 s, long continuous videos), trim/join/music/speed/reframe/60 fps/AI upscale; word-highlight captions; Kokoro TTS, Chatterbox cloning, Whisper, voice effects; MusicGen and AudioLDM; model manager, cleanup, updater, privacy check and monitor; CI checks and installer.
