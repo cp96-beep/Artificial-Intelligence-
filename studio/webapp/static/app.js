@@ -725,3 +725,19 @@ if($("#cenabled")) $("#cenabled").addEventListener("change", async () => {
   $("#cmsg").textContent = $("#cenabled").checked ? "Crypto features enabled." : "Crypto features off.";
 });
 document.querySelectorAll('.nav[data-tab="crypto"]').forEach(b => b.addEventListener("click", loadCrypto));
+
+/* ---- extend a clip ---- */
+if($("#xtgo")) $("#xtgo").addEventListener("click", async () => {
+  const video = await fileToDataURL($("#xtfile"));
+  if(!video){ $("#xtprogress").textContent = "Choose a video to extend first."; return; }
+  const prompt = $("#xtprompt").value.trim();
+  $("#xtgo").disabled = true; $("#xtresult").innerHTML = "";
+  runJob("/api/video-extend",
+    {video, prompt, seconds:parseInt($("#xtsecs").value,10), quality:$("#xtqual").value,
+     aspect:$("#xtaspect").value, motion:$("#xtmotion").value},
+    $("#xtprogress"),
+    r => { if(r.video){ const v=document.createElement("video"); v.src=r.video; v.controls=true;
+             v.style.cssText="margin-top:12px;width:100%;max-width:560px;border-radius:12px;border:1px solid var(--line)";
+             $("#xtresult").appendChild(v); } },
+    () => { $("#xtgo").disabled = false; });
+});

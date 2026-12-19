@@ -161,6 +161,22 @@
         <div class="progress" id="veprogress"></div>
         <div id="veresult"></div>
       </div>
+      <div class="panel" style="margin-top:18px">
+        <h3 style="margin:0 0 12px">Extend a clip <span class="muted" style="font-size:12.5px">— continue an existing video</span></h3>
+        <input type="file" id="xtfile" accept="video/*">
+        <label style="margin-top:12px">What happens next</label>
+        <textarea id="xtprompt" rows="2" placeholder="the camera keeps gliding forward as the sun sets"></textarea>
+        <div class="row">
+          <label>Add length <select id="xtsecs"><option>5</option><option>10</option><option>15</option></select> s</label>
+          <label>Quality <select id="xtqual"><option value="720p">720p</option><option value="1080p" selected>1080p</option></select></label>
+          <label>Shape <select id="xtaspect"><option value="wide">Wide</option><option value="tall">Tall</option></select></label>
+          <label>Motion <select id="xtmotion"><option value="subtle">Subtle</option><option value="normal" selected>Normal</option><option value="strong">Strong</option></select></label>
+          <button id="xtgo">Extend</button>
+        </div>
+        <p class="muted" style="font-size:12px;margin-top:4px">Reads the last frame and continues from it, then joins both into one longer clip. Needs the video engine running.</p>
+        <div class="progress" id="xtprogress"></div>
+        <div id="xtresult"></div>
+      </div>
     </section>
 
     <!-- VOICE -->

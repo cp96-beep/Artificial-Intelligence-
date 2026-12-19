@@ -311,6 +311,43 @@ def do_video(body, progress):
     return {"video": _serve_path(out), "folder": str(d)}
 
 
+def do_video_extend(body, progress):
+    """Extend: continue an existing clip. Reads the last frame, generates a continuation that
+    starts from it, then joins the two into one longer video. Idea from LTX Desktop (Apache-2.0)."""
+    quality = body.get("quality", "1080p")
+    aspect = body.get("aspect", "wide")
+    seconds = max(5, min(30, int(body.get("seconds", 5))))
+    steps = VID_STEPS.get(body.get("level", "standard"), 24)
+    cfg = {"subtle": 4.0, "normal": 5.0, "strong": 6.5}.get(body.get("motion", "normal"), 5.0)
+    neg = c.VIDEO_NEGATIVE + ((", " + body["negative"]) if body.get("negative") else "")
+    prompt = (body.get("prompt") or "the motion continues smoothly").strip()
+    d = c.new_output_dir("videos", "extend " + prompt)
+    src = _decode_media(body.get("video"), d / "original.mp4")
+    progress("Reading the end of your clip...")
+    last = d / "last_frame.png"
+    try:
+        c.ffmpeg(["-sseof", "-1", "-i", src, "-frames:v", "1", "-q:v", "2", last])
+    except Exception:
+        pass
+    if not last.exists():
+        c.ffmpeg(["-i", src, "-frames:v", "1", "-q:v", "2", last])  # fallback: first frame
+    import math
+    parts = max(1, math.ceil(seconds / 5))
+    shots = [prompt] + [f"{prompt}. The motion continues smoothly from the previous moment." for _ in range(parts - 1)]
+    progress("Generating the continuation (each 5s part can take several minutes)...")
+    new_clip = c.make_continuous_video(shots, d / "continuation.mp4", quality, aspect, start_image=last,
+                                       max_seconds=seconds, work_dir=d / "ext_parts", steps=steps,
+                                       cfg=cfg, negative=neg)
+    progress("Joining the original and the continuation...")
+    fw, fh = c.FINAL_SIZES.get((quality, aspect), (1280, 720))
+    out = d / "extended.mp4"
+    sc = f"scale={fw}:{fh}:flags=lanczos:force_original_aspect_ratio=increase,crop={fw}:{fh},setsar=1"
+    c.ffmpeg(["-i", src, "-i", new_clip, "-filter_complex",
+              f"[0:v]{sc}[a];[1:v]{sc}[b];[a][b]concat=n=2:v=1:a=0[v]",
+              "-map", "[v]", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", out])
+    return {"video": _serve_path(out), "folder": str(d)}
+
+
 def _decode_media(dataurl, dest):
     import base64
     m = re.match(r"data:[^;]+;base64,(.*)", dataurl or "", re.S)
@@ -1033,6 +1070,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"job": run_bg(lambda prog: do_tts(body, prog))})
             if path == "/api/video":
                 return self._send(200, {"job": run_bg(lambda prog: do_video(body, prog))})
+            if path == "/api/video-extend":
+                return self._send(200, {"job": run_bg(lambda prog: do_video_extend(body, prog))})
             if path == "/api/settings":
                 return self._send(200, do_set_settings(body))
             if path == "/api/upscale":
