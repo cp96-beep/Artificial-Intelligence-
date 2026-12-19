@@ -632,3 +632,29 @@ function runRecipe(){
     },
     () => { document.querySelectorAll(".recipebtn").forEach(x => x.disabled = false); });
 }
+
+/* ---- recipe batch ---- */
+if($("#recipebatchgo")) $("#recipebatchgo").addEventListener("click", () => {
+  const ideas = $("#recipeideas").value.split("\n").map(s=>s.trim()).filter(Boolean);
+  if(!ideas.length){ $("#recipebatchprogress").textContent = "Add at least one idea."; return; }
+  $("#recipebatchgo").disabled = true; $("#recipebatchout").innerHTML = "";
+  runJob("/api/recipe-batch", {recipe:_recipe, ideas}, $("#recipebatchprogress"),
+    r => {
+      (r.runs||[]).forEach(run => {
+        const card = document.createElement("div"); card.className = "panel"; card.style.marginTop = "10px";
+        let html = `<b>${run.idea}</b>`;
+        if(run.error){ html += `<div style="color:var(--bad);font-size:13px">⚠ ${run.error}</div>`; }
+        else {
+          html += (run.steps||[]).map(s =>
+            `<div style="font-size:12.5px;color:${s.ok?'var(--good)':'var(--muted)'}">${s.ok?'✓':'○'} ${s.label}${s.ok?'':' — skipped'}</div>`).join("");
+          if(run.text) html += `<div class="msg ai" style="max-width:100%;white-space:pre-wrap;margin-top:8px">${run.text.replace(/</g,'&lt;')}</div>`;
+        }
+        card.innerHTML = html;
+        (run.images||[]).forEach(u => addImg(card, u));
+        (run.audio||[]).forEach(u => { const a=document.createElement("audio"); a.src=u; a.controls=true;
+          a.style.cssText="margin:8px 8px 0 0;width:100%;max-width:340px"; card.appendChild(a); });
+        $("#recipebatchout").appendChild(card);
+      });
+    },
+    () => { $("#recipebatchgo").disabled = false; });
+});

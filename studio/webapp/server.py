@@ -703,13 +703,9 @@ def do_delete_character(body):
     return {"ok": True, "characters": chars}
 
 
-def do_recipe(body, progress):
-    """Automation: turn one idea into several outputs by chaining the studio's own tools.
+def _run_recipe(rid, idea, progress):
+    """Turn one idea into several outputs by chaining the studio's own tools.
     Each step is independent - if a model is missing, that step is skipped and the rest still run."""
-    rid = body.get("recipe")
-    idea = (body.get("idea") or "").strip()
-    if not idea:
-        raise RuntimeError("Describe your idea first.")
     res = {"idea": idea, "recipe": rid, "steps": [], "text": None, "images": [], "audio": [], "folder": None}
 
     def step(label, fn):
@@ -756,6 +752,29 @@ def do_recipe(body, progress):
     else:
         raise RuntimeError("Unknown recipe.")
     return res
+
+
+def do_recipe(body, progress):
+    idea = (body.get("idea") or "").strip()
+    if not idea:
+        raise RuntimeError("Describe your idea first.")
+    return _run_recipe(body.get("recipe"), idea, progress)
+
+
+def do_recipe_batch(body, progress):
+    rid = body.get("recipe")
+    ideas = [x.strip() for x in (body.get("ideas") or []) if x.strip()]
+    ideas = ideas[:20]
+    if not ideas:
+        raise RuntimeError("Add at least one idea (one per line).")
+    runs = []
+    for i, idea in enumerate(ideas):
+        progress(f"Idea {i + 1} of {len(ideas)}: {idea[:40]}")
+        try:
+            runs.append(_run_recipe(rid, idea, progress))
+        except Exception as e:
+            runs.append({"idea": idea, "recipe": rid, "error": str(e)[:120], "steps": [], "images": [], "audio": []})
+    return {"recipe": rid, "count": len(runs), "runs": runs}
 
 
 # ------------------------------------------------------------------ Guest Mode
@@ -877,6 +896,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"job": run_bg(lambda prog: do_music(body, prog))})
             if path == "/api/recipe":
                 return self._send(200, {"job": run_bg(lambda prog: do_recipe(body, prog))})
+            if path == "/api/recipe-batch":
+                return self._send(200, {"job": run_bg(lambda prog: do_recipe_batch(body, prog))})
             if path == "/api/sfx":
                 return self._send(200, {"job": run_bg(lambda prog: do_sfx(body, prog))})
             if path == "/api/narrate":
