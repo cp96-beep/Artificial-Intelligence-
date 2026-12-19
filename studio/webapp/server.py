@@ -131,6 +131,72 @@ def do_image(body, progress):
     return {"images": urls, "prompt": prompt, "folder": str(d)}
 
 
+def do_tts(body, progress):
+    text = (body.get("text") or "").strip()
+    if not text:
+        raise RuntimeError("Type some text to speak.")
+    voice = body.get("voice") or None
+    speed = float(body.get("speed", 1.0))
+    progress("Generating voice...")
+    d = c.new_output_dir("voice", text[:30])
+    wav = d / "speech.wav"
+    c.tts(text, wav, voice, speed)
+    out = wav
+    try:
+        mp3 = d / "speech.mp3"
+        c.ffmpeg(["-i", wav, "-c:a", "libmp3lame", "-q:a", "2", mp3])
+        out = mp3
+    except Exception:
+        pass
+    return {"audio": _serve_path(out), "folder": str(d)}
+
+
+def do_video(body, progress):
+    prompt = (body.get("prompt") or "").strip()
+    if not prompt:
+        raise RuntimeError("Describe the shot.")
+    seconds = int(body.get("seconds", 5))
+    quality = body.get("quality", "1080p")
+    aspect = body.get("aspect", "wide")
+    import math
+    parts = max(1, math.ceil(seconds / 5))
+    shots = [prompt] + [f"{prompt}. The motion continues smoothly." for _ in range(parts - 1)]
+    d = c.new_output_dir("videos", prompt)
+    progress("Starting video engine - each 5s part can take several minutes...")
+    out = c.make_continuous_video(shots, d / "clip.mp4", quality, aspect, max_seconds=seconds,
+                                  work_dir=d / "parts")
+    return {"video": _serve_path(out), "folder": str(d)}
+
+
+def do_voices():
+    try:
+        has = c.kokoro_installed()
+    except Exception:
+        has = False
+    voices = [{"id": k, "name": v} for k, v in c.KOKORO_VOICES.items()] if has else []
+    return {"voices": voices, "kokoro": has}
+
+
+def do_get_settings():
+    s = c.settings()
+    try:
+        models = [m for m in providers.models() if not c.is_cloud_model(m)]
+    except Exception:
+        models = []
+    return {"chat_model": s.get("chat_model"), "engine": s.get("engine", "ollama"),
+            "voice": s.get("voice"), "voice_speed": s.get("voice_speed", 1.0), "models": models,
+            "voices": do_voices()["voices"]}
+
+
+def do_set_settings(body):
+    for k in ("chat_model", "voice"):
+        if body.get(k):
+            c.save_setting(k, body[k])
+    if "voice_speed" in body:
+        c.save_setting("voice_speed", float(body["voice_speed"]))
+    return {"ok": True}
+
+
 # ------------------------------------------------------------------ HTTP
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -180,8 +246,13 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/chat":
                 return self._send(200, do_chat(body))
             if path == "/api/image":
-                jid = run_bg(lambda prog: do_image(body, prog))
-                return self._send(200, {"job": jid})
+                return self._send(200, {"job": run_bg(lambda prog: do_image(body, prog))})
+            if path == "/api/tts":
+                return self._send(200, {"job": run_bg(lambda prog: do_tts(body, prog))})
+            if path == "/api/video":
+                return self._send(200, {"job": run_bg(lambda prog: do_video(body, prog))})
+            if path == "/api/settings":
+                return self._send(200, do_set_settings(body))
             return self._send(404, {"error": "unknown endpoint"})
         except Exception as e:
             return self._send(200, {"error": str(e)})
@@ -194,6 +265,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, do_status())
         if path == "/api/models":
             return self._send(200, do_models())
+        if path == "/api/voices":
+            return self._send(200, do_voices())
+        if path == "/api/settings":
+            return self._send(200, do_get_settings())
         m = re.match(r"/api/job/([a-f0-9]+)$", path)
         if m:
             j = JOBS.get(m.group(1))

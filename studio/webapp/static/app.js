@@ -99,3 +99,65 @@ function loadGallery(){
   sessionImages.forEach(u => addImg(g, u, false));
 }
 $("#galrefresh").addEventListener("click", loadGallery);
+
+/* ---- generic job poller ---- */
+async function runJob(endpoint, body, progressEl, onDone, onFinally){
+  progressEl.textContent = "Starting…";
+  const start = await api(endpoint, body);
+  if (start.error){ progressEl.textContent = "⚠ " + start.error; if(onFinally)onFinally(); return; }
+  const step = async () => {
+    const j = await api("/api/job/" + start.job);
+    progressEl.textContent = j.progress || "Working…";
+    if (j.status === "running"){ setTimeout(step, 1500); return; }
+    if (onFinally) onFinally();
+    if (j.status === "error"){ progressEl.textContent = "⚠ " + j.error; return; }
+    progressEl.textContent = "Done · saved to your outputs folder.";
+    onDone(j.result);
+  };
+  step();
+}
+
+/* ---- video ---- */
+$("#vidgo").addEventListener("click", () => {
+  const prompt = $("#vidprompt").value.trim();
+  if (!prompt){ $("#vidprogress").textContent = "Describe the shot first."; return; }
+  $("#vidgo").disabled = true; $("#vidresult").innerHTML = "";
+  runJob("/api/video", {prompt, seconds:parseInt($("#vidsecs").value,10), quality:$("#vidqual").value, aspect:$("#vidaspect").value},
+    $("#vidprogress"),
+    r => { if (r && r.video) $("#vidresult").innerHTML = `<video src="${r.video}" controls style="margin-top:14px;max-width:100%;border-radius:12px;border:1px solid var(--line)"></video>`; },
+    () => { $("#vidgo").disabled = false; });
+});
+
+/* ---- voice ---- */
+$("#ttsgo").addEventListener("click", () => {
+  const text = $("#ttstext").value.trim();
+  if (!text){ $("#ttsprogress").textContent = "Type some text first."; return; }
+  $("#ttsgo").disabled = true; $("#ttsresult").innerHTML = "";
+  runJob("/api/tts", {text, voice:$("#ttsvoice").value, speed:parseFloat($("#ttsspeed").value)},
+    $("#ttsprogress"),
+    r => { if (r && r.audio) $("#ttsresult").innerHTML = `<audio src="${r.audio}" controls autoplay style="margin-top:14px;width:100%"></audio>`; },
+    () => { $("#ttsgo").disabled = false; });
+});
+
+/* ---- settings ---- */
+async function loadSettings(){
+  const s = await api("/api/settings");
+  const mo = $("#setmodel"); mo.innerHTML = "";
+  (s.models||[]).forEach(m => { const o=document.createElement("option"); o.value=o.textContent=m; if(m===s.chat_model)o.selected=true; mo.appendChild(o); });
+  if(!s.models||!s.models.length){ mo.innerHTML='<option>'+(s.chat_model||'—')+'</option>'; }
+  const vo = $("#setvoice"); vo.innerHTML = '<option value="">Default</option>';
+  (s.voices||[]).forEach(v => { const o=document.createElement("option"); o.value=v.id; o.textContent=v.name; if(v.id===s.voice)o.selected=true; vo.appendChild(o); });
+  // also fill the voice dropdown in Voice Studio
+  const tv = $("#ttsvoice"); tv.innerHTML = '<option value="">Default</option>';
+  (s.voices||[]).forEach(v => { const o=document.createElement("option"); o.value=v.id; o.textContent=v.name; tv.appendChild(o); });
+}
+$("#setsave").addEventListener("click", async () => {
+  $("#setmsg").textContent = "Saving…";
+  const r = await api("/api/settings", {chat_model:$("#setmodel").value, voice:$("#setvoice").value});
+  $("#setmsg").textContent = r.ok ? "Saved ✓" : ("⚠ " + (r.error||""));
+  refreshStatus();
+});
+/* load settings when those tabs open */
+document.querySelectorAll('.nav[data-tab="settings"],.nav[data-tab="voice"]').forEach(b =>
+  b.addEventListener("click", loadSettings));
+loadSettings();
