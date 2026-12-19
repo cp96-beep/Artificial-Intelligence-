@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local AI Studio</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <aside class="sidebar">
+    <div class="brand"><span class="logo">◆</span><span>Local AI Studio</span></div>
+    <nav>
+      <button class="nav active" data-tab="chat">💬 Chat</button>
+      <button class="nav" data-tab="image">🖼️ Image Studio</button>
+      <button class="nav" data-tab="gallery">🗂️ Gallery</button>
+      <button class="nav" data-tab="video" disabled>🎬 Video <small>(menu)</small></button>
+      <button class="nav" data-tab="voice" disabled>🎙️ Voice <small>(menu)</small></button>
+    </nav>
+    <div class="status" id="status">
+      <div class="dot" id="engdot"></div><span id="engtxt">connecting…</span>
+    </div>
+  </aside>
+
+  <main>
+    <!-- CHAT -->
+    <section class="tab active" id="tab-chat">
+      <header class="bar"><h1>Chat</h1><span class="pill" id="chatmodel">—</span></header>
+      <div class="chatlog" id="chatlog"></div>
+      <form class="composer" id="chatform">
+        <textarea id="chatinput" placeholder="Ask anything… (Enter to send, Shift+Enter for a new line)" rows="1"></textarea>
+        <button type="submit" id="chatsend">Send</button>
+      </form>
+    </section>
+
+    <!-- IMAGE -->
+    <section class="tab" id="tab-image">
+      <header class="bar"><h1>Image Studio</h1></header>
+      <div class="panel">
+        <label>Describe the picture</label>
+        <textarea id="imgprompt" rows="3" placeholder="a red fox on a mossy rock, misty forest, soft morning light"></textarea>
+        <div class="row">
+          <label>Shape
+            <select id="imgaspect"><option value="square">Square</option><option value="wide">Wide 16:9</option><option value="tall">Tall 9:16</option></select>
+          </label>
+          <label>How many
+            <select id="imgcount"><option>1</option><option>2</option><option>4</option></select>
+          </label>
+          <label class="check"><input type="checkbox" id="imgimprove"> Let AI improve my prompt</label>
+          <button id="imggo">Generate</button>
+        </div>
+        <div class="progress" id="imgprogress"></div>
+        <div class="grid" id="imggrid"></div>
+      </div>
+    </section>
+
+    <!-- GALLERY -->
+    <section class="tab" id="tab-gallery">
+      <header class="bar"><h1>Gallery</h1><button class="ghost" id="galrefresh">Refresh</button></header>
+      <p class="muted">Pictures you generate appear here and in <code id="outpath">your outputs folder</code>.</p>
+      <div class="grid" id="galgrid"></div>
+    </section>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

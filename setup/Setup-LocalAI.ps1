@@ -98,13 +98,15 @@ function Start-Ollama {
     return $false
 }
 
-function Make-Shortcut($name, $target, $workdir) {
+function Make-Shortcut($name, $target, $workdir, $arguments = '', $icon = '') {
     try {
         $desk = [Environment]::GetFolderPath('Desktop')
         $ws = New-Object -ComObject WScript.Shell
         $sc = $ws.CreateShortcut((Join-Path $desk "$name.lnk"))
         $sc.TargetPath = $target
         $sc.WorkingDirectory = $workdir
+        if ($arguments) { $sc.Arguments = $arguments }
+        if ($icon -and (Test-Path $icon)) { $sc.IconLocation = "$icon,0" }
         $sc.Save()
         Ok "Desktop shortcut created: $name"
     } catch { Warn "Could not create shortcut '$name'." }
@@ -372,7 +374,17 @@ else {
         '"%~dp0venv\Scripts\python.exe" "%~dp0studio\studio.py" %*', 'pause')
     Write-Bat 'Chat with AI.bat' @('@echo off', 'title Local AI Chat', 'set "LOCALAI_HOME=%~dp0."',
         '"%~dp0venv\Scripts\python.exe" "%~dp0studio\studio.py" chat', 'pause')
-    Make-Shortcut 'Local AI Studio' (Join-Path $Root 'Local AI Studio.bat') $Root
+    # Desktop app (window, no terminal): pythonw runs the local server + opens the app window
+    $pyw = Join-Path $Root 'venv\Scripts\pythonw.exe'
+    $appIcon = Join-Path $Root 'studio\webapp\app.ico'
+    if (Test-Path $pyw) {
+        Make-Shortcut 'Local AI Studio' $pyw $Root ('"' + (Join-Path $Root 'studio\webapp\server.py') + '"') $appIcon
+        Write-Bat 'Local AI Studio (window).bat' @('@echo off', 'set "LOCALAI_HOME=%~dp0."',
+            'start "" "%~dp0venv\Scripts\pythonw.exe" "%~dp0studio\webapp\server.py"')
+    } else {
+        Make-Shortcut 'Local AI Studio' (Join-Path $Root 'Local AI Studio.bat') $Root
+    }
+    Make-Shortcut 'Local AI Studio (menu)' (Join-Path $Root 'Local AI Studio.bat') $Root
     Make-Shortcut 'Chat with Local AI' (Join-Path $Root 'Chat with AI.bat') $Root
 }
 
@@ -569,7 +581,8 @@ foreach ($s in $Summary) {
 }
 Write-Host ''
 Say '  DESKTOP SHORTCUTS' White
-Say '   - Local AI Studio            -> everything: chat, analysis, stories, images, video, voice, music'
+Say '   - Local AI Studio            -> the app window (chat, images, gallery) - no terminal'
+    Say '   - Local AI Studio (menu)     -> full text menu: stories, video, voice, music, coding, manage'
 Say '   - Chat with Local AI         -> quick chat'
 Say '   - Local Coding Agent         -> builds and edits apps like Claude Code (Aider)'
 Say '   - VS Code > Continue > Agent  -> AI coding agent inside VS Code'
