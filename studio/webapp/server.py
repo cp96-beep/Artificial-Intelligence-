@@ -88,6 +88,26 @@ def do_chat(body):
     return {"reply": reply}
 
 
+def do_improve(body):
+    text = (body.get("prompt") or "").strip()
+    if not text:
+        return {"prompt": ""}
+    kind = body.get("kind", "image")
+    if not c.ollama_ok():
+        return {"prompt": text, "note": "Start Ollama to improve prompts."}
+    if kind == "video":
+        ask = ("Rewrite this into one vivid VIDEO prompt: subject, natural motion, camera move, lighting, "
+               "cinematic quality words; keep hands and limbs natural. Reply with the prompt only.\nShot: " + text)
+    else:
+        ask = ("Rewrite this into one detailed IMAGE prompt: subject, setting, lighting, camera/lens, style, "
+               "quality words. Reply with the prompt only, no quotes.\nIdea: " + text)
+    try:
+        out = c.llm(ask, stream=False).strip().strip('"')
+        return {"prompt": out or text}
+    except Exception as e:
+        return {"prompt": text, "note": str(e)}
+
+
 def _serve_path(p):
     """Turn an output file path into a URL the app can load."""
     p = Path(p)
@@ -422,6 +442,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/api/chat":
                 return self._send(200, do_chat(body))
+            if path == "/api/improve":
+                return self._send(200, do_improve(body))
             if path == "/api/image":
                 return self._send(200, {"job": run_bg(lambda prog: do_image(body, prog))})
             if path == "/api/tts":

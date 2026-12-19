@@ -49,6 +49,9 @@
       <div class="panel">
         <label>Describe the picture</label>
         <textarea id="imgprompt" rows="3" placeholder="a red fox on a mossy rock, misty forest, soft morning light"></textarea>
+        <div class="chips" id="imgchips"></div>
+        <div class="examples" id="imgex"></div>
+        <div class="row"><button class="improvebtn" id="imgimprovebtn">✨ Improve my prompt</button><span class="progress" id="imgimprovemsg" style="margin:0"></span></div>
         <div class="row">
           <label>Shape
             <select id="imgaspect"><option value="square">Square</option><option value="wide">Wide 16:9</option><option value="tall">Tall 9:16</option></select>
@@ -95,6 +98,9 @@
       <div class="panel">
         <label>Describe the shot</label>
         <textarea id="vidprompt" rows="3" placeholder="a red fox walking through a misty forest, slow camera push in"></textarea>
+        <div class="chips" id="vidchips"></div>
+        <div class="examples" id="videx"></div>
+        <div class="row"><button class="improvebtn" id="vidimprovebtn">✨ Improve my prompt</button><span class="progress" id="vidimprovemsg" style="margin:0"></span></div>
         <div class="row">
           <label>Length <select id="vidsecs"><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>
           <label>Quality <select id="vidqual"><option value="1080p">1080p (upscaled)</option><option value="720p">720p (faster)</option></select></label>

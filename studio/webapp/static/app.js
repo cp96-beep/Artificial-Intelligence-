@@ -277,3 +277,60 @@ $("#stopbtn").addEventListener("click", async () => {
   setTimeout(() => { $("#stopbtn").textContent = "⏹ Stop"; }, 1200);
 });
 $("#openout").addEventListener("click", () => api("/api/open-outputs"));
+
+/* ---- prompt helper: chips, examples, improve ---- */
+const IMG_CHIPS = {
+  "Style": ["photorealistic","cinematic","watercolour","oil painting","3D render","anime","minimalist","vintage photo"],
+  "Lighting": ["golden hour","soft morning light","studio lighting","dramatic shadows","neon glow","overcast"],
+  "Detail": ["highly detailed","8k","sharp focus","bokeh background","wide angle","close-up portrait"]
+};
+const VID_CHIPS = {
+  "Camera": ["slow push in","dolly out","pan left","orbit around","crane up","handheld","drone fly-over"],
+  "Motion": ["gentle movement","walking","wind in the trees","flowing water","slow motion"],
+  "Look": ["cinematic","golden hour","moody lighting","film grain","smooth motion"]
+};
+const IMG_EX = ["a red fox on a mossy rock, misty forest, golden hour, 85mm photo, highly detailed",
+  "cozy reading nook by a rainy window, warm lamp light, cinematic",
+  "modern garden design with stone path and a small pond, soft daylight, architectural render"];
+const VID_EX = ["a hummingbird hovering over a flower, slow motion, soft daylight, macro",
+  "waves rolling onto a quiet beach at sunset, slow dolly out, cinematic",
+  "a paper boat floating down a gentle stream, gentle movement, golden hour"];
+
+function buildChips(container, groups, targetSel){
+  const box = $(container); box.innerHTML = "";
+  Object.entries(groups).forEach(([head, items]) => {
+    const h = document.createElement("span"); h.className = "chip head"; h.textContent = head; box.appendChild(h);
+    items.forEach(w => {
+      const ch = document.createElement("span"); ch.className = "chip"; ch.textContent = w;
+      ch.addEventListener("click", () => {
+        const t = $(targetSel); const v = t.value.trim();
+        t.value = v ? (v.replace(/[,\s]+$/,"") + ", " + w) : w; t.focus();
+      });
+      box.appendChild(ch);
+    });
+  });
+}
+function buildExamples(container, list, targetSel){
+  const box = $(container); box.innerHTML = '<span class="muted" style="font-size:12.5px">Try: </span>';
+  list.forEach((ex,i) => {
+    const a = document.createElement("span"); a.className = "ex"; a.textContent = "example " + (i+1);
+    a.title = ex;
+    a.addEventListener("click", () => { $(targetSel).value = ex; });
+    box.appendChild(a);
+  });
+}
+buildChips("#imgchips", IMG_CHIPS, "#imgprompt");
+buildChips("#vidchips", VID_CHIPS, "#vidprompt");
+buildExamples("#imgex", IMG_EX, "#imgprompt");
+buildExamples("#videx", VID_EX, "#vidprompt");
+
+async function improve(targetSel, kind, msgSel){
+  const t = $(targetSel); const text = t.value.trim();
+  if (!text){ $(msgSel).textContent = "Type a few words first."; return; }
+  $(msgSel).textContent = "Improving…";
+  const r = await api("/api/improve", {prompt:text, kind});
+  if (r.prompt){ t.value = r.prompt; }
+  $(msgSel).textContent = r.note ? ("⚠ " + r.note) : "Improved ✓ (edit freely)";
+}
+$("#imgimprovebtn").addEventListener("click", () => improve("#imgprompt","image","#imgimprovemsg"));
+$("#vidimprovebtn").addEventListener("click", () => improve("#vidprompt","video","#vidimprovemsg"));
