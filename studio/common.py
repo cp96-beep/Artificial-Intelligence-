@@ -448,7 +448,7 @@ def video_models(comfy):
 
 
 def wan22_workflow(unet, clip, vae, prompt, negative=VIDEO_NEGATIVE, width=1280, height=704,
-                   frames=FRAMES_PER_PART, start_image=None, seed=None, steps=20, prefix="video"):
+                   frames=FRAMES_PER_PART, start_image=None, seed=None, steps=20, cfg=5.0, prefix="video"):
     """Wan 2.2 5B. With start_image (an uploaded ComfyUI name) the clip continues from that picture.
     Saves every frame as a PNG so clips can be chained and joined exactly."""
     seed = seed if seed is not None else random.randint(1, 2**31)
@@ -462,7 +462,7 @@ def wan22_workflow(unet, clip, vae, prompt, negative=VIDEO_NEGATIVE, width=1280,
         "6": {"class_type": "Wan22ImageToVideoLatent", "inputs": latent},
         "7": {"class_type": "ModelSamplingSD3", "inputs": {"shift": 8.0, "model": ["1", 0]}},
         "8": {"class_type": "KSampler", "inputs": {
-            "seed": seed, "steps": steps, "cfg": 5.0, "sampler_name": "uni_pc", "scheduler": "simple",
+            "seed": seed, "steps": steps, "cfg": cfg, "sampler_name": "uni_pc", "scheduler": "simple",
             "denoise": 1.0, "model": ["7", 0], "positive": ["4", 0], "negative": ["5", 0],
             "latent_image": ["6", 0]}},
         "9": {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["3", 0]}},
@@ -478,7 +478,7 @@ def wan22_workflow(unet, clip, vae, prompt, negative=VIDEO_NEGATIVE, width=1280,
 
 def make_continuous_video(shots, out_mp4, quality="1080p", aspect="wide", start_image=None,
                           seed=None, work_dir=None, max_seconds=None, steps=24, smooth=False,
-                          sharpen=True):
+                          sharpen=True, cfg=5.0, negative=VIDEO_NEGATIVE):
     """Make one smooth video from a list of shot prompts (~5 s each).
     Every part starts from the last frame of the part before, so the action flows on.
     start_image: optional picture file to begin from. Returns the mp4 path."""
@@ -496,8 +496,8 @@ def make_continuous_video(shots, out_mp4, quality="1080p", aspect="wide", start_
     count = 0
     for i, shot in enumerate(shots, 1):
         print(f"\n  Part {i}/{len(shots)}: {shot[:90]}")
-        wf = wan22_workflow(unet, clip, vae, shot, width=gw, height=gh, start_image=current,
-                            seed=seed + i, steps=steps, prefix=f"studio_part{i:03}")
+        wf = wan22_workflow(unet, clip, vae, shot, negative=negative, width=gw, height=gh, start_image=current,
+                            seed=seed + i, steps=steps, cfg=cfg, prefix=f"studio_part{i:03}")
         part_dir = work / f"part{i:03}"
         files = sorted(f for f in comfy.run(wf, part_dir) if f.suffix.lower() == ".png")
         if not files:

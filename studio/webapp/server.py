@@ -161,7 +161,8 @@ def do_image(body, progress):
     for i in range(count):
         progress(f"Making picture {i + 1} of {count} (quality: {body.get('quality','standard')})...")
         this_seed = (seed + i) if seed is not None else None
-        files = comfy.run(c.image_workflow(ckpt, prompt, width=w, height=h, steps=steps, seed=this_seed), d)
+        neg = c.NEGATIVE + ((", " + body["negative"]) if body.get("negative") else "")
+        files = comfy.run(c.image_workflow(ckpt, prompt, negative=neg, width=w, height=h, steps=steps, seed=this_seed), d)
         for f in files:
             u = _serve_path(f)
             if u:
@@ -259,6 +260,8 @@ def do_video(body, progress):
     aspect = body.get("aspect", "wide")
     steps = VID_STEPS.get(body.get("level", "standard"), 24)
     smooth = bool(body.get("smooth", False))
+    cfg = {"subtle": 4.0, "normal": 5.0, "strong": 6.5}.get(body.get("motion", "normal"), 5.0)
+    neg = c.VIDEO_NEGATIVE + ((", " + body["negative"]) if body.get("negative") else "")
     # auto-enhance the prompt for clearer motion and quality
     if body.get("enhance", True) and c.ollama_ok():
         progress("Improving the shot description...")
@@ -278,7 +281,8 @@ def do_video(body, progress):
         start_img = _decode_dataurl(body["image"], d / "start.png")
     progress("Starting video engine - each 5s part can take several minutes...")
     out = c.make_continuous_video(shots, d / "clip.mp4", quality, aspect, start_image=start_img,
-                                  max_seconds=seconds, work_dir=d / "parts", steps=steps, smooth=smooth)
+                                  max_seconds=seconds, work_dir=d / "parts", steps=steps, smooth=smooth,
+                                  cfg=cfg, negative=neg)
     return {"video": _serve_path(out), "folder": str(d)}
 
 
@@ -549,6 +553,36 @@ def _load_chars():
         return []
 
 
+def do_catalog():
+    import catalog, sysinfo
+    sp = sysinfo.specs()
+    om = []
+    try:
+        om = c.list_models() if c.ollama_ok() else []
+    except Exception:
+        pass
+    out = []
+    for it in catalog.CATALOG:
+        v, why = catalog.verdict(it, sp)
+        out.append({"name": it["name"], "cat": it["cat"], "what": it["what"], "verdict": v, "why": why,
+                    "installed": catalog.installed(it, om), "licence": it.get("licence", ""),
+                    "req": catalog.requirements_line(it)})
+    return {"items": out, "tier": sysinfo.tier(sp)[0]}
+
+
+def do_install(body, progress):
+    import catalog
+    it = next((x for x in catalog.CATALOG if x["name"] == body.get("name")), None)
+    if not it:
+        raise RuntimeError("Not found.")
+    progress(f"Installing {it['name']}...")
+    import io, contextlib
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        catalog.install(it)
+    return {"ok": True, "log": buf.getvalue()[-400:]}
+
+
 def do_characters():
     return {"characters": _load_chars()}
 
@@ -658,6 +692,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, do_save_character(body))
             if path == "/api/delete-character":
                 return self._send(200, do_delete_character(body))
+            if path == "/api/install":
+                return self._send(200, {"job": run_bg(lambda prog: do_install(body, prog))})
             return self._send(404, {"error": "unknown endpoint"})
         except Exception as e:
             return self._send(200, {"error": str(e)})
@@ -699,6 +735,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, do_disk())
         if path == "/api/characters":
             return self._send(200, do_characters())
+        if path == "/api/catalog":
+            return self._send(200, do_catalog())
         m = re.match(r"/api/job/([a-f0-9]+)$", path)
         if m:
             j = JOBS.get(m.group(1))

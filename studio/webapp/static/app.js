@@ -178,7 +178,8 @@ function addUpscaleBtn(grid, url){
 const _imgBody = () => ({
   prompt: $("#imgprompt").value.trim(), aspect: $("#imgaspect").value,
   count: parseInt($("#imgcount").value,10), improve: $("#imgimprove").checked,
-  quality: $("#imgquality").value });
+  quality: $("#imgquality").value,
+  negative: ($("#imgneg") ? $("#imgneg").value.trim() : "") });
 /* re-wire generate to include quality (override earlier handler) */
 $("#imggo").onclick = async () => {
   const b = _imgBody();
@@ -216,7 +217,9 @@ $("#vidgo").onclick = async () => {
   const image = await fileToDataURL($("#vidstart"));
   $("#vidgo").disabled = true; $("#vidresult").innerHTML = "";
   runJob("/api/video", {prompt, seconds:parseInt($("#vidsecs").value,10), quality:$("#vidqual").value,
-    aspect:$("#vidaspect").value, level:$("#vidlevel").value, smooth:$("#vidsmooth").checked, image},
+    aspect:$("#vidaspect").value, level:$("#vidlevel").value, smooth:$("#vidsmooth").checked, image,
+    motion: ($("#vidmotion")?$("#vidmotion").value:"normal"),
+    negative: ($("#vidneg")?$("#vidneg").value.trim():"")},
     $("#vidprogress"),
     r => { if (r && r.video) $("#vidresult").innerHTML = `<video src="${r.video}" controls style="margin-top:14px;max-width:100%;border-radius:12px;border:1px solid var(--line)"></video>`; },
     () => { $("#vidgo").disabled = false; });
@@ -421,3 +424,41 @@ document.querySelectorAll('.nav[data-tab="laptop"]').forEach(b=>b.addEventListen
 document.querySelectorAll('.nav[data-tab="code"]').forEach(b=>b.addEventListener("click", async ()=>{
   const s=await api("/api/settings"); // show model hint
 }));
+
+
+/* ---- AI Catalog ---- */
+const VCOL = {full:"var(--good)", slow:"var(--gold)", basic:"var(--gold)", no:"var(--bad)"};
+const VLBL = {full:"Runs well", slow:"Works, slower", basic:"Basic version only", no:"Too heavy for now"};
+async function loadCatalog(){
+  if($("#catprogress")) $("#catprogress").textContent = "Checking against your laptop…";
+  const r = await api("/api/catalog");
+  if($("#catlaptop") && r.tier) $("#catlaptop").textContent = r.tier + " laptop";
+  const groups = {};
+  (r.items||[]).forEach(it => { (groups[it.cat] = groups[it.cat]||[]).push(it); });
+  let html = "";
+  Object.keys(groups).forEach(cat => {
+    html += `<h3 style="margin:18px 0 8px">${cat}</h3><div class="panel" style="padding:12px 16px">`;
+    groups[cat].forEach(it => {
+      const col = VCOL[it.verdict]||"var(--muted)", lbl = VLBL[it.verdict]||it.verdict;
+      const heavy = (it.verdict==="no" || it.verdict==="basic");
+      const btn = it.installed
+        ? '<span class="muted" style="font-size:12.5px">✓ Installed</span>'
+        : (heavy
+            ? `<button class="ghost small catinstall" data-n="${it.name}" style="flex:0 0 auto">Add anyway</button>`
+            : `<button class="small catinstall" data-n="${it.name}" style="flex:0 0 auto">Add</button>`);
+      html += `<div class="modelrow"><span><b>${it.name}</b> <span class="muted">${it.what||""}</span>`+
+              `<div style="font-size:12px;color:${col}">● ${lbl}${it.why?(" — "+it.why):""}${it.req?(" · "+it.req):""}</div></span>${btn}</div>`;
+    });
+    html += "</div>";
+  });
+  if($("#catlist")) $("#catlist").innerHTML = html || '<span class="muted">Nothing to show.</span>';
+  if($("#catprogress")) $("#catprogress").textContent = "";
+  document.querySelectorAll(".catinstall").forEach(b => b.addEventListener("click", () => {
+    b.disabled = true; b.textContent = "Adding…";
+    runJob("/api/install", {name:b.dataset.n}, $("#catprogress"),
+      () => { $("#catprogress").textContent = b.dataset.n + " added."; loadCatalog(); },
+      () => { b.disabled = false; });
+  }));
+}
+document.querySelectorAll('.nav[data-tab="catalog"]').forEach(b => b.addEventListener("click", loadCatalog));
+if($("#catrefresh")) $("#catrefresh").addEventListener("click", loadCatalog);

@@ -20,6 +20,7 @@
       <button class="nav" data-tab="story">📖 Stories</button>
       <button class="nav" data-tab="music">🎵 Music</button>
       <button class="nav" data-tab="code">⌨️ Coding</button>
+      <button class="nav" data-tab="catalog">📦 AI Catalog</button>
       <button class="nav" data-tab="laptop">💻 My Laptop</button>
       <button class="nav" data-tab="settings">⚙️ Settings</button>
     </nav>
@@ -54,6 +55,8 @@
         <div class="chips" id="imgchips"></div>
         <div class="examples" id="imgex"></div>
         <div class="row"><button class="improvebtn" id="imgimprovebtn">✨ Improve my prompt</button><span class="progress" id="imgimprovemsg" style="margin:0"></span></div>
+        <label style="margin-top:12px">Avoid (optional) — things to keep out</label>
+        <textarea id="imgneg" rows="1" placeholder="blurry, extra fingers, text, watermark"></textarea>
         <div class="row">
           <label>Shape
             <select id="imgaspect"><option value="square">Square</option><option value="wide">Wide 16:9</option><option value="tall">Tall 9:16</option></select>
@@ -108,11 +111,14 @@
         <div class="chips" id="vidchips"></div>
         <div class="examples" id="videx"></div>
         <div class="row"><button class="improvebtn" id="vidimprovebtn">✨ Improve my prompt</button><span class="progress" id="vidimprovemsg" style="margin:0"></span></div>
+        <label style="margin-top:12px">Avoid (optional)</label>
+        <textarea id="vidneg" rows="1" placeholder="flicker, warping, distorted faces, jitter"></textarea>
         <div class="row">
           <label>Length <select id="vidsecs"><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>
           <label>Quality <select id="vidqual"><option value="1080p">1080p (upscaled)</option><option value="720p">720p (faster)</option></select></label>
           <label>Shape <select id="vidaspect"><option value="wide">Wide 16:9</option><option value="tall">Tall 9:16</option></select></label>
           <label>Effort <select id="vidlevel"><option value="fast">Fast</option><option value="standard" selected>Standard</option><option value="best">Best (slow)</option></select></label>
+          <label>Motion <select id="vidmotion"><option value="subtle">Subtle</option><option value="normal" selected>Normal</option><option value="strong">Strong</option></select></label>
           <label class="check"><input type="checkbox" id="vidsmooth"> Smooth motion</label>
           <button id="vidgo">Generate</button>
         </div>
@@ -214,6 +220,14 @@
         <div class="msg ai" id="codeout" style="max-width:100%;display:none;margin-top:14px"></div>
       </div>
     </section>
+    <!-- AI CATALOG -->
+    <section class="tab" id="tab-catalog">
+      <header class="bar"><h1>AI Catalog</h1><span class="pill" id="catlaptop">your laptop</span><button class="ghost" id="catrefresh" style="margin-left:auto">Refresh</button></header>
+      <p class="muted">Models and tools you can add, matched to your laptop. <b>Green</b> = runs well, <b>amber</b> = works but slower, <b>red</b> = too heavy. Everything stays on your PC.</p>
+      <div class="progress" id="catprogress"></div>
+      <div id="catlist"></div>
+    </section>
+
 
     <!-- MY LAPTOP -->
     <section class="tab" id="tab-laptop">
