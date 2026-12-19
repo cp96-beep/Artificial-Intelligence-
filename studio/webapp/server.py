@@ -98,13 +98,17 @@ def _serve_path(p):
         return None
 
 
+IMG_STEPS = {"draft": 18, "standard": 30, "best": 42}
+
+
 def do_image(body, progress):
     prompt = (body.get("prompt") or "").strip()
     if not prompt:
         raise RuntimeError("Please describe the picture.")
     count = max(1, min(8, int(body.get("count", 1))))
     aspect = body.get("aspect", "square")
-    improve = bool(body.get("improve", False))
+    improve = body.get("improve", True)
+    steps = IMG_STEPS.get(body.get("quality", "standard"), 30)
     comfy = c.Comfy()
     progress("Starting image engine (first time can take a minute)...")
     if not comfy.ensure():
@@ -112,7 +116,10 @@ def do_image(body, progress):
     if improve and c.ollama_ok():
         progress("Improving your prompt...")
         import image_tools
-        prompt = image_tools.improve_prompt(prompt)
+        try:
+            prompt = image_tools.improve_prompt(prompt)
+        except Exception:
+            pass
     ckpts = comfy.checkpoints()
     if not ckpts:
         raise RuntimeError("No image model installed. Use the menu > AI Catalog to add SDXL or SD 1.5.")
@@ -122,13 +129,71 @@ def do_image(body, progress):
     (d / "prompt.txt").write_text(prompt, encoding="utf-8")
     urls = []
     for i in range(count):
-        progress(f"Making picture {i + 1} of {count}...")
-        files = comfy.run(c.image_workflow(ckpt, prompt, width=w, height=h), d)
+        progress(f"Making picture {i + 1} of {count} (quality: {body.get('quality','standard')})...")
+        files = comfy.run(c.image_workflow(ckpt, prompt, width=w, height=h, steps=steps), d)
         for f in files:
             u = _serve_path(f)
             if u:
                 urls.append(u)
     return {"images": urls, "prompt": prompt, "folder": str(d)}
+
+
+def _decode_dataurl(dataurl, dest):
+    import base64
+    m = re.match(r"data:image/[^;]+;base64,(.*)", dataurl or "", re.S)
+    if not m:
+        raise RuntimeError("No picture provided.")
+    dest.write_bytes(base64.b64decode(m.group(1)))
+    return dest
+
+
+def do_upscale(body, progress):
+    d = c.new_output_dir("images", "upscaled")
+    src = _decode_dataurl(body.get("image"), d / "input.png")
+    progress("AI upscaling 4x (sharper)...")
+    out_dir = c.ai_upscale_files([src], d / "out")
+    files = sorted(out_dir.glob("*.png"))
+    return {"images": [_serve_path(f) for f in files if _serve_path(f)]}
+
+
+def do_edit(body, progress):
+    prompt = (body.get("prompt") or "").strip()
+    if not prompt:
+        raise RuntimeError("Describe how the result should look.")
+    strength = max(0.1, min(0.9, float(body.get("strength", 0.5))))
+    comfy = c.Comfy()
+    progress("Starting image engine...")
+    if not comfy.ensure():
+        raise RuntimeError("ComfyUI did not start.")
+    ckpts = comfy.checkpoints()
+    if not ckpts:
+        raise RuntimeError("No image model installed.")
+    ckpt = ckpts[0]
+    d = c.new_output_dir("images", "edit")
+    src = _decode_dataurl(body.get("image"), d / "input.png")
+    from PIL import Image
+    with Image.open(src) as im:
+        aspect = "square" if abs(im.width - im.height) < 0.15 * im.width else ("wide" if im.width > im.height else "tall")
+    w, h = c.image_size(ckpt, aspect)
+    name = comfy.upload(src)
+    progress("Re-drawing the picture...")
+    files = comfy.run(c.image_workflow(ckpt, prompt, width=w, height=h, denoise=strength, input_image=name, steps=30), d)
+    return {"images": [_serve_path(f) for f in files if _serve_path(f)]}
+
+
+def do_removebg(body, progress):
+    try:
+        from rembg import remove
+    except ImportError:
+        raise RuntimeError("Background remover not installed. Menu > AI Catalog > Image editing pack.")
+    from PIL import Image
+    d = c.new_output_dir("images", "nobg")
+    src = _decode_dataurl(body.get("image"), d / "input.png")
+    progress("Removing background...")
+    out = d / "nobg.png"
+    with Image.open(src) as im:
+        remove(im).save(out)
+    return {"images": [_serve_path(out)]}
 
 
 def do_tts(body, progress):
@@ -151,6 +216,9 @@ def do_tts(body, progress):
     return {"audio": _serve_path(out), "folder": str(d)}
 
 
+VID_STEPS = {"fast": 16, "standard": 24, "best": 30}
+
+
 def do_video(body, progress):
     prompt = (body.get("prompt") or "").strip()
     if not prompt:
@@ -158,13 +226,87 @@ def do_video(body, progress):
     seconds = int(body.get("seconds", 5))
     quality = body.get("quality", "1080p")
     aspect = body.get("aspect", "wide")
+    steps = VID_STEPS.get(body.get("level", "standard"), 24)
+    smooth = bool(body.get("smooth", False))
+    # auto-enhance the prompt for clearer motion and quality
+    if body.get("enhance", True) and c.ollama_ok():
+        progress("Improving the shot description...")
+        try:
+            prompt = c.llm(
+                "Rewrite this as one vivid video-generation prompt with clear subject, smooth natural motion, "
+                "camera move, lighting and cinematic quality words. Keep hands and limbs natural. "
+                "Reply with the prompt only.\nShot: " + prompt, stream=False).strip().strip('"') or prompt
+        except Exception:
+            pass
     import math
     parts = max(1, math.ceil(seconds / 5))
-    shots = [prompt] + [f"{prompt}. The motion continues smoothly." for _ in range(parts - 1)]
+    shots = [prompt] + [f"{prompt}. The motion continues smoothly from the previous moment." for _ in range(parts - 1)]
     d = c.new_output_dir("videos", prompt)
+    start_img = None
+    if body.get("image"):
+        start_img = _decode_dataurl(body["image"], d / "start.png")
     progress("Starting video engine - each 5s part can take several minutes...")
-    out = c.make_continuous_video(shots, d / "clip.mp4", quality, aspect, max_seconds=seconds,
-                                  work_dir=d / "parts")
+    out = c.make_continuous_video(shots, d / "clip.mp4", quality, aspect, start_image=start_img,
+                                  max_seconds=seconds, work_dir=d / "parts", steps=steps, smooth=smooth)
+    return {"video": _serve_path(out), "folder": str(d)}
+
+
+def _decode_media(dataurl, dest):
+    import base64
+    m = re.match(r"data:[^;]+;base64,(.*)", dataurl or "", re.S)
+    if not m:
+        raise RuntimeError("No file provided.")
+    dest.write_bytes(base64.b64decode(m.group(1)))
+    return dest
+
+
+def do_videoedit(body, progress):
+    action = body.get("action")
+    d = c.new_output_dir("edits", action or "edit")
+    src = _decode_media(body.get("video"), d / "input.mp4")
+    out = d / f"{action}.mp4"
+    if action == "trim":
+        a = float(body.get("start", 0)); b = float(body.get("end", 5))
+        progress("Trimming...")
+        c.ffmpeg(["-ss", a, "-to", b, "-i", src, "-c:v", "libx264", "-crf", "18", "-c:a", "aac", out])
+    elif action == "speed":
+        sp = max(0.25, min(4.0, float(body.get("speed", 2))))
+        progress("Changing speed...")
+        af = ["-af", f"atempo={min(2.0,max(0.5,sp))}"] if c.has_audio(src) else ["-an"]
+        c.ffmpeg(["-i", src, "-vf", f"setpts=PTS/{sp}"] + af + ["-c:v", "libx264", "-crf", "18", out])
+    elif action == "upscale":
+        progress("Upscaling to 1080p...")
+        tall = bool(body.get("tall"))
+        w, h = (1080, 1920) if tall else (1920, 1080)
+        c.ffmpeg(["-i", src, "-vf", f"scale={w}:{h}:flags=lanczos:force_original_aspect_ratio=decrease,"
+                  f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,unsharp=5:5:0.6", "-c:v", "libx264", "-crf", "18",
+                  "-c:a", "copy", out])
+    elif action == "music":
+        music = _decode_media(body.get("audio"), d / "music_in")
+        vol = float(body.get("volume", 0.2))
+        progress("Adding music...")
+        keep = c.has_audio(src)
+        if keep:
+            fc = f"[1:a]volume={vol},aloop=loop=-1:size=2e9[m];[0:a][m]amix=inputs=2:duration=first:normalize=0[a]"
+        else:
+            fc = f"[1:a]volume={vol},aloop=loop=-1:size=2e9,apad[a]"
+        c.ffmpeg(["-i", src, "-i", music, "-filter_complex", fc, "-map", "0:v", "-map", "[a]",
+                  "-c:v", "copy", "-c:a", "aac", "-shortest", out])
+    elif action == "captions":
+        if not c.whisper_installed():
+            raise RuntimeError("Captions need the Voice pack (speech-to-text). Menu > AI Catalog.")
+        import captions
+        progress("Listening and writing captions...")
+        import re as _re
+        import subprocess
+        res = subprocess.run([c.ffmpeg_exe(), "-hide_banner", "-i", str(src)], capture_output=True, text=True)
+        mm = _re.search(r"Video:.*?(\d{2,5})x(\d{2,5})", res.stderr)
+        w, h = (int(mm.group(1)), int(mm.group(2))) if mm else (1920, 1080)
+        words = captions.words_from_audio(src)
+        ass = captions.write_ass(words, d / "captions.ass", w, h)
+        c.burn_subtitles(src, ass, out)
+    else:
+        raise RuntimeError("Unknown edit action.")
     return {"video": _serve_path(out), "folder": str(d)}
 
 
@@ -253,6 +395,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"job": run_bg(lambda prog: do_video(body, prog))})
             if path == "/api/settings":
                 return self._send(200, do_set_settings(body))
+            if path == "/api/upscale":
+                return self._send(200, {"job": run_bg(lambda prog: do_upscale(body, prog))})
+            if path == "/api/edit":
+                return self._send(200, {"job": run_bg(lambda prog: do_edit(body, prog))})
+            if path == "/api/removebg":
+                return self._send(200, {"job": run_bg(lambda prog: do_removebg(body, prog))})
+            if path == "/api/videoedit":
+                return self._send(200, {"job": run_bg(lambda prog: do_videoedit(body, prog))})
             return self._send(404, {"error": "unknown endpoint"})
         except Exception as e:
             return self._send(200, {"error": str(e)})

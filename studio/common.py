@@ -24,7 +24,9 @@ DEFAULTS = {
 
 STUDIO_DIR = Path(__file__).resolve().parent
 
-NEGATIVE = "blurry, low quality, distorted, deformed, extra fingers, watermark, text, signature, ugly"
+NEGATIVE = ("blurry, low quality, distorted, deformed, bad anatomy, extra fingers, fused fingers, "
+            "mutated hands, poorly drawn hands, poorly drawn face, malformed limbs, long neck, "
+            "watermark, text, signature, jpeg artifacts, ugly")
 
 
 # ------------------------------------------------------------------ settings
@@ -400,8 +402,10 @@ def image_workflow(ckpt, prompt, negative=NEGATIVE, width=1024, height=1024, see
     return wf
 
 
-VIDEO_NEGATIVE = ("blurry, low quality, static, still picture, worst quality, jpeg artifacts, deformed, "
-                  "disfigured, extra limbs, fused fingers, messy background, watermark, subtitles, text")
+VIDEO_NEGATIVE = ("blurry, low quality, static, worst quality, jpeg artifacts, deformed, disfigured, "
+                  "bad anatomy, extra limbs, extra fingers, fused fingers, mutated hands, warping, morphing, "
+                  "melting, flickering, ghosting, motion smear, jerky motion, duplicated limbs, "
+                  "messy background, watermark, subtitles, text")
 
 # Wan 2.2 TI2V 5B: text-to-video AND image-to-video, 24 fps. Frame count must be 4n+1.
 VIDEO_FPS = 24
@@ -459,7 +463,8 @@ def wan22_workflow(unet, clip, vae, prompt, negative=VIDEO_NEGATIVE, width=1280,
 
 
 def make_continuous_video(shots, out_mp4, quality="1080p", aspect="wide", start_image=None,
-                          seed=None, work_dir=None, max_seconds=None):
+                          seed=None, work_dir=None, max_seconds=None, steps=24, smooth=False,
+                          sharpen=True):
     """Make one smooth video from a list of shot prompts (~5 s each).
     Every part starts from the last frame of the part before, so the action flows on.
     start_image: optional picture file to begin from. Returns the mp4 path."""
@@ -478,7 +483,7 @@ def make_continuous_video(shots, out_mp4, quality="1080p", aspect="wide", start_
     for i, shot in enumerate(shots, 1):
         print(f"\n  Part {i}/{len(shots)}: {shot[:90]}")
         wf = wan22_workflow(unet, clip, vae, shot, width=gw, height=gh, start_image=current,
-                            seed=seed + i, prefix=f"studio_part{i:03}")
+                            seed=seed + i, steps=steps, prefix=f"studio_part{i:03}")
         part_dir = work / f"part{i:03}"
         files = sorted(f for f in comfy.run(wf, part_dir) if f.suffix.lower() == ".png")
         if not files:
@@ -495,10 +500,14 @@ def make_continuous_video(shots, out_mp4, quality="1080p", aspect="wide", start_
         ai_upscale_files(sorted(frames_dir.glob("f*.png")), up_dir, fw, fh, comfy)
         frames_dir = up_dir
     vf = f"scale={fw}:{fh}:flags=lanczos:force_original_aspect_ratio=increase,crop={fw}:{fh}"
-    if (gw, gh) != (fw, fh) and fw > gw and quality != "1080p-ai":
-        vf += ",unsharp=5:5:0.6"          # light sharpening after upscaling
+    out_fps = VIDEO_FPS
+    if smooth:
+        out_fps = 48
+        vf += f",minterpolate=fps={out_fps}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
+    if sharpen:
+        vf += ",unsharp=5:5:0.4"           # gentle sharpen to recover detail
     args = ["-framerate", VIDEO_FPS, "-i", frames_dir / "f%06d.png", "-vf", vf + ",format=yuv420p",
-            "-c:v", "libx264", "-preset", "medium", "-crf", "18"]
+            "-r", f"{out_fps}", "-c:v", "libx264", "-preset", "medium", "-crf", "18"]
     if max_seconds:
         args += ["-t", f"{max_seconds:.2f}"]
     ffmpeg(args + [out_mp4])

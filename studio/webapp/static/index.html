@@ -48,11 +48,30 @@
           <label>How many
             <select id="imgcount"><option>1</option><option>2</option><option>4</option></select>
           </label>
-          <label class="check"><input type="checkbox" id="imgimprove"> Let AI improve my prompt</label>
+          <label>Quality
+            <select id="imgquality"><option value="draft">Draft (fast)</option><option value="standard" selected>Standard</option><option value="best">Best (slow)</option></select>
+          </label>
+          <label class="check"><input type="checkbox" id="imgimprove" checked> Improve my prompt</label>
           <button id="imggo">Generate</button>
         </div>
         <div class="progress" id="imgprogress"></div>
         <div class="grid" id="imggrid"></div>
+      </div>
+
+      <div class="panel" style="margin-top:18px">
+        <h3 style="margin:0 0 12px">Edit a picture</h3>
+        <input type="file" id="editfile" accept="image/*">
+        <div id="editpreview"></div>
+        <label style="margin-top:12px">Describe the change (for Restyle)</label>
+        <textarea id="editprompt" rows="2" placeholder="turn it into a watercolour painting / make it sunset lighting"></textarea>
+        <div class="row">
+          <label>Change strength <select id="editstrength"><option value="0.3">Small</option><option value="0.5" selected>Medium</option><option value="0.75">Large</option></select></label>
+          <button id="editrestyle">Restyle with text</button>
+          <button class="ghost" id="editupscale">Upscale 4×</button>
+          <button class="ghost" id="editnobg">Remove background</button>
+        </div>
+        <div class="progress" id="editprogress"></div>
+        <div class="grid" id="editgrid"></div>
       </div>
     </section>
 
@@ -72,11 +91,34 @@
           <label>Length <select id="vidsecs"><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>
           <label>Quality <select id="vidqual"><option value="1080p">1080p (upscaled)</option><option value="720p">720p (faster)</option></select></label>
           <label>Shape <select id="vidaspect"><option value="wide">Wide 16:9</option><option value="tall">Tall 9:16</option></select></label>
+          <label>Effort <select id="vidlevel"><option value="fast">Fast</option><option value="standard" selected>Standard</option><option value="best">Best (slow)</option></select></label>
+          <label class="check"><input type="checkbox" id="vidsmooth"> Smooth motion</label>
           <button id="vidgo">Generate</button>
         </div>
+        <label style="margin-top:12px">Start from a picture (optional) — animates your image</label>
+        <input type="file" id="vidstart" accept="image/*">
         <p class="muted" style="margin-top:10px">Video is slow on a 6 GB card — each 5s part can take several minutes. Keep the laptop awake.</p>
         <div class="progress" id="vidprogress"></div>
         <div id="vidresult"></div>
+      </div>
+
+      <div class="panel" style="margin-top:18px">
+        <h3 style="margin:0 0 12px">Edit a video</h3>
+        <input type="file" id="vefile" accept="video/*">
+        <div class="row">
+          <label>Start s <input id="vestart" type="number" value="0" style="width:80px"></label>
+          <label>End s <input id="veend" type="number" value="5" style="width:80px"></label>
+          <button class="ghost" id="vetrim">Trim</button>
+          <button class="ghost" id="vespeed">2× speed</button>
+          <button class="ghost" id="veupscale">Upscale 1080p</button>
+          <button class="ghost" id="vecaptions">Auto captions</button>
+        </div>
+        <div class="row">
+          <label>Add music <input type="file" id="vemusic" accept="audio/*"></label>
+          <button class="ghost" id="vemusicgo">Add music</button>
+        </div>
+        <div class="progress" id="veprogress"></div>
+        <div id="veresult"></div>
       </div>
     </section>
 

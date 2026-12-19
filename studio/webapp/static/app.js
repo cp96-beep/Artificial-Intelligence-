@@ -161,3 +161,81 @@ $("#setsave").addEventListener("click", async () => {
 document.querySelectorAll('.nav[data-tab="settings"],.nav[data-tab="voice"]').forEach(b =>
   b.addEventListener("click", loadSettings));
 loadSettings();
+
+/* ---- file -> dataURL ---- */
+function fileToDataURL(input){
+  return new Promise((res, rej) => {
+    const f = input.files && input.files[0];
+    if (!f){ res(null); return; }
+    const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f);
+  });
+}
+function addUpscaleBtn(grid, url){
+  // small helper: clicking an image also offers upscale via the edit area is enough; keep simple
+}
+
+/* image quality dial feeds generate */
+const _imgBody = () => ({
+  prompt: $("#imgprompt").value.trim(), aspect: $("#imgaspect").value,
+  count: parseInt($("#imgcount").value,10), improve: $("#imgimprove").checked,
+  quality: $("#imgquality").value });
+/* re-wire generate to include quality (override earlier handler) */
+$("#imggo").onclick = async () => {
+  const b = _imgBody();
+  if (!b.prompt){ $("#imgprogress").textContent = "Describe the picture first."; return; }
+  $("#imggo").disabled = true; $("#imggrid").innerHTML = "";
+  runJob("/api/image", b, $("#imgprogress"),
+    r => (r.images||[]).forEach(u => addImg($("#imggrid"), u)),
+    () => { $("#imggo").disabled = false; });
+};
+
+/* ---- edit a picture ---- */
+$("#editfile").addEventListener("change", async () => {
+  const u = await fileToDataURL($("#editfile"));
+  $("#editpreview").innerHTML = u ? `<img src="${u}" style="max-height:160px;margin-top:10px;border-radius:10px;border:1px solid var(--line)">` : "";
+});
+async function editAction(endpoint, extra){
+  const image = await fileToDataURL($("#editfile"));
+  if (!image){ $("#editprogress").textContent = "Choose a picture first."; return; }
+  $("#editgrid").innerHTML = "";
+  runJob(endpoint, Object.assign({image}, extra), $("#editprogress"),
+    r => (r.images||[]).forEach(u => addImg($("#editgrid"), u)), null);
+}
+$("#editrestyle").addEventListener("click", () => {
+  const prompt = $("#editprompt").value.trim();
+  if (!prompt){ $("#editprogress").textContent = "Describe the change first."; return; }
+  editAction("/api/edit", {prompt, strength:parseFloat($("#editstrength").value)});
+});
+$("#editupscale").addEventListener("click", () => editAction("/api/upscale", {}));
+$("#editnobg").addEventListener("click", () => editAction("/api/removebg", {}));
+
+/* ---- image -> video start image, extra video opts ---- */
+$("#vidgo").onclick = async () => {
+  const prompt = $("#vidprompt").value.trim();
+  if (!prompt){ $("#vidprogress").textContent = "Describe the shot first."; return; }
+  const image = await fileToDataURL($("#vidstart"));
+  $("#vidgo").disabled = true; $("#vidresult").innerHTML = "";
+  runJob("/api/video", {prompt, seconds:parseInt($("#vidsecs").value,10), quality:$("#vidqual").value,
+    aspect:$("#vidaspect").value, level:$("#vidlevel").value, smooth:$("#vidsmooth").checked, image},
+    $("#vidprogress"),
+    r => { if (r && r.video) $("#vidresult").innerHTML = `<video src="${r.video}" controls style="margin-top:14px;max-width:100%;border-radius:12px;border:1px solid var(--line)"></video>`; },
+    () => { $("#vidgo").disabled = false; });
+};
+
+/* ---- edit a video ---- */
+async function videoEdit(extra){
+  const video = await fileToDataURL($("#vefile"));
+  if (!video){ $("#veprogress").textContent = "Choose a video first."; return; }
+  $("#veresult").innerHTML = "";
+  runJob("/api/videoedit", Object.assign({video}, extra), $("#veprogress"),
+    r => { if (r && r.video) $("#veresult").innerHTML = `<video src="${r.video}" controls style="margin-top:14px;max-width:100%;border-radius:12px;border:1px solid var(--line)"></video>`; }, null);
+}
+$("#vetrim").addEventListener("click", () => videoEdit({action:"trim", start:parseFloat($("#vestart").value), end:parseFloat($("#veend").value)}));
+$("#vespeed").addEventListener("click", () => videoEdit({action:"speed", speed:2}));
+$("#veupscale").addEventListener("click", () => videoEdit({action:"upscale"}));
+$("#vecaptions").addEventListener("click", () => videoEdit({action:"captions"}));
+$("#vemusicgo").addEventListener("click", async () => {
+  const audio = await fileToDataURL($("#vemusic"));
+  if (!audio){ $("#veprogress").textContent = "Choose a music file first."; return; }
+  videoEdit({action:"music", audio, volume:0.2});
+});
