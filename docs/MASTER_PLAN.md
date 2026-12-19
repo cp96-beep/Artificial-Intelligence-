@@ -95,6 +95,15 @@ All remaining ideas below, final polish, then tag v1.0.
 - **Feature roadmap picker:** all ideas 1–90 shown in the app; the user marks a "build next" list (saved in settings as `wishlist`).
 - Setup recommends newer models (Qwen 3.5 / Gemma 4; qwen3-coder:30b from 32 GB RAM).
 
+### Desktop window (magical UI) — shipped 2026-12-19
+- **Enchanted theme:** Pandora-bioluminescent + Harry-Potter-gold styling across all tabs (no terminal; windowed app via pythonw + icon; heartbeat auto-quit).
+- **In-window Coding tab:** write / explain / fix code and explain errors with the coder model; button to open the full agent.
+- **In-window My Laptop tab:** specs, run benchmark, model list + delete, disk usage, clean-up.
+- **In-window AI Catalog tab:** browse all catalog models/tools grouped by category, colour-coded verdict vs this laptop (FULL/SLOW/BASIC/NO), Add / Add anyway, background install.
+- **Character / Style + Seed (basic consistency):** save a look (description + seed) and reuse it; lock the seed to reproduce. Full IP-Adapter/reference-image consistency = later (needs ComfyUI node install on the laptop).
+- **Negative prompts** for image + video; **video Motion control** (subtle/normal/strong).
+- **Prompt helper:** clickable prompt chips, example prompts, and an "Improve my prompt" button on image + video.
+
 ## 3. Done in v0.1.0
 Setup wizard (drive choice, hardware-based models, helper downloads); chat and file analysis; coding agent (Aider + Continue); story writer and story → video; image generation, AI edit, background removal, Real-ESRGAN upscale, thumbnails; Wan 2.2 video (1080p, 5/10 s, long continuous videos), trim/join/music/speed/reframe/60 fps/AI upscale; word-highlight captions; Kokoro TTS, Chatterbox cloning, Whisper, voice effects; MusicGen and AudioLDM; model manager, cleanup, updater, privacy check and monitor; CI checks and installer.
 
