@@ -20,6 +20,7 @@
       <button class="nav" data-tab="voice">🎙️ Voice Studio</button>
       <button class="nav" data-tab="story">📖 Stories</button>
       <button class="nav" data-tab="music">🎵 Music</button>
+      <button class="nav" data-tab="recipes">✨ Recipes</button>
       <button class="nav" data-tab="code">⌨️ Coding</button>
       <button class="nav owner-only" data-tab="catalog">📦 AI Catalog</button>
       <button class="nav owner-only" data-tab="laptop">💻 My Laptop</button>
@@ -213,6 +214,27 @@
         <p class="muted" style="margin-top:8px">AudioLDM — non-commercial use. Needs the sound pack (AI Catalog).</p>
         <div class="progress" id="sfxprogress"></div>
         <div id="sfxresult"></div>
+      </div>
+    </section>
+
+    <!-- RECIPES -->
+    <section class="tab" id="tab-recipes">
+      <header class="bar"><h1>Recipes</h1><span class="pill">one idea → many things</span></header>
+      <div class="panel">
+        <label>Your idea</label>
+        <textarea id="recipeidea" rows="2" placeholder="a lighthouse keeper who finds a map in a bottle"></textarea>
+        <label style="margin-top:12px">Pick a recipe</label>
+        <div class="row" id="recipepick" style="gap:10px">
+          <button class="ghost recipebtn" data-r="illustrated-story">📖 Illustrated story<br><span class="muted" style="font-size:11.5px">story + cover picture + narration</span></button>
+          <button class="ghost recipebtn" data-r="social-pack">📣 Social post pack<br><span class="muted" style="font-size:11.5px">caption + hashtags + image</span></button>
+          <button class="ghost recipebtn" data-r="song-starter">🎶 Song starter<br><span class="muted" style="font-size:11.5px">lyrics + a backing track</span></button>
+        </div>
+        <p class="muted" style="font-size:12.5px;margin-top:10px">Each step runs on its own — if a model isn't installed yet, that step is skipped and the rest still run.</p>
+        <div class="progress" id="recipeprogress"></div>
+        <div id="recipesteps" style="margin-top:8px"></div>
+        <div class="msg ai" id="recipetext" style="max-width:100%;white-space:pre-wrap;display:none;margin-top:12px"></div>
+        <div class="grid" id="recipeimages"></div>
+        <div id="recipeaudio"></div>
       </div>
     </section>
 

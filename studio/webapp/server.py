@@ -703,6 +703,61 @@ def do_delete_character(body):
     return {"ok": True, "characters": chars}
 
 
+def do_recipe(body, progress):
+    """Automation: turn one idea into several outputs by chaining the studio's own tools.
+    Each step is independent - if a model is missing, that step is skipped and the rest still run."""
+    rid = body.get("recipe")
+    idea = (body.get("idea") or "").strip()
+    if not idea:
+        raise RuntimeError("Describe your idea first.")
+    res = {"idea": idea, "recipe": rid, "steps": [], "text": None, "images": [], "audio": [], "folder": None}
+
+    def step(label, fn):
+        progress(label + "...")
+        try:
+            out = fn()
+            res["steps"].append({"label": label, "ok": True})
+            return out
+        except Exception as e:
+            res["steps"].append({"label": label, "ok": False, "why": str(e)[:120]})
+            return None
+
+    if rid == "illustrated-story":
+        st = step("Writing the story", lambda: do_story({"idea": idea, "length": "short"}, progress))
+        if st:
+            res["text"] = st["text"]
+            res["folder"] = st["folder"]
+        img = step("Painting a cover picture",
+                   lambda: do_image({"prompt": idea + ", book cover illustration, detailed", "count": 1, "quality": "standard"}, progress))
+        if img:
+            res["images"] += img.get("images", [])
+        if res.get("text"):
+            nar = step("Narrating the story", lambda: do_narrate({"text": res["text"]}, progress))
+            if nar:
+                res["audio"].append(nar["audio"])
+    elif rid == "social-pack":
+        cap = step("Writing a caption + hashtags",
+                   lambda: {"text": c.llm("Write a short, catchy social-media caption and 10 relevant hashtags for: " + idea, stream=False)})
+        if cap:
+            res["text"] = cap["text"]
+        img = step("Making the image",
+                   lambda: do_image({"prompt": idea + ", vibrant, eye-catching, social media", "count": 1, "quality": "standard"}, progress))
+        if img:
+            res["images"] += img.get("images", [])
+    elif rid == "song-starter":
+        ly = step("Writing song lyrics",
+                  lambda: {"text": c.llm("Write short original song lyrics (one verse and a chorus) about: " + idea, stream=False)})
+        if ly:
+            res["text"] = ly["text"]
+        mu = step("Composing a short backing track",
+                  lambda: do_music({"prompt": idea + ", cinematic", "seconds": 15}, progress))
+        if mu:
+            res["audio"].append(mu["audio"])
+    else:
+        raise RuntimeError("Unknown recipe.")
+    return res
+
+
 # ------------------------------------------------------------------ Guest Mode
 OWNER_ONLY = {
     "/api/settings", "/api/delete-model", "/api/install", "/api/cleanup",
@@ -820,6 +875,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"job": run_bg(lambda prog: do_story(body, prog))})
             if path == "/api/music":
                 return self._send(200, {"job": run_bg(lambda prog: do_music(body, prog))})
+            if path == "/api/recipe":
+                return self._send(200, {"job": run_bg(lambda prog: do_recipe(body, prog))})
             if path == "/api/sfx":
                 return self._send(200, {"job": run_bg(lambda prog: do_sfx(body, prog))})
             if path == "/api/narrate":

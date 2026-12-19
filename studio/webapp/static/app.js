@@ -606,3 +606,29 @@ if($("#guestexit")) $("#guestexit").addEventListener("click", async () => {
   else alert(r.error || "Could not exit Guest Mode.");
 });
 loadGuest();
+
+
+/* ---- recipes ---- */
+let _recipe = "illustrated-story";
+document.querySelectorAll(".recipebtn").forEach(b => b.addEventListener("click", () => {
+  _recipe = b.dataset.r;
+  document.querySelectorAll(".recipebtn").forEach(x => x.classList.toggle("active", x===b));
+  runRecipe();
+}));
+function runRecipe(){
+  const idea = $("#recipeidea").value.trim();
+  if(!idea){ $("#recipeprogress").textContent = "Describe your idea first."; return; }
+  $("#recipesteps").innerHTML = ""; $("#recipetext").style.display="none";
+  $("#recipeimages").innerHTML = ""; $("#recipeaudio").innerHTML = "";
+  document.querySelectorAll(".recipebtn").forEach(x => x.disabled = true);
+  runJob("/api/recipe", {recipe:_recipe, idea}, $("#recipeprogress"),
+    r => {
+      if(r.steps) $("#recipesteps").innerHTML = r.steps.map(s =>
+        `<div style="font-size:13px;color:${s.ok?'var(--good)':'var(--muted)'}">${s.ok?'✓':'○'} ${s.label}${s.ok?'':' — skipped'+(s.why?(' ('+s.why+')'):'')}</div>`).join("");
+      if(r.text){ $("#recipetext").textContent = r.text; $("#recipetext").style.display="block"; }
+      (r.images||[]).forEach(u => addImg($("#recipeimages"), u));
+      (r.audio||[]).forEach(u => { const a=document.createElement("audio"); a.src=u; a.controls=true;
+        a.style.cssText="margin:10px 8px 0 0;width:100%;max-width:360px"; $("#recipeaudio").appendChild(a); });
+    },
+    () => { document.querySelectorAll(".recipebtn").forEach(x => x.disabled = false); });
+}
