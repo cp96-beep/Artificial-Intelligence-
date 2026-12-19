@@ -17,6 +17,8 @@
       <button class="nav" data-tab="gallery">🗂️ Gallery</button>
       <button class="nav" data-tab="video">🎬 Video Studio</button>
       <button class="nav" data-tab="voice">🎙️ Voice Studio</button>
+      <button class="nav" data-tab="story">📖 Stories</button>
+      <button class="nav" data-tab="music">🎵 Music</button>
       <button class="nav" data-tab="settings">⚙️ Settings</button>
     </nav>
     <div class="status" id="status">
@@ -135,6 +137,40 @@
         </div>
         <div class="progress" id="ttsprogress"></div>
         <div id="ttsresult"></div>
+      </div>
+    </section>
+
+    <!-- STORIES -->
+    <section class="tab" id="tab-story">
+      <header class="bar"><h1>Stories</h1></header>
+      <div class="panel">
+        <label>Story idea</label>
+        <textarea id="storyidea" rows="2" placeholder="a lighthouse keeper who finds a map in a bottle"></textarea>
+        <div class="row">
+          <label>Genre <input id="storygenre" value="adventure" style="width:160px"></label>
+          <label>Length <select id="storylen"><option value="short">Short</option><option value="medium">Medium</option><option value="long">Long</option></select></label>
+          <button id="storygo">Write</button>
+          <button class="ghost" id="storyread" disabled>Read aloud</button>
+        </div>
+        <div class="progress" id="storyprogress"></div>
+        <div class="msg ai" id="storyout" style="max-width:100%;white-space:pre-wrap;display:none;margin-top:14px"></div>
+        <div id="storyaudio"></div>
+      </div>
+    </section>
+
+    <!-- MUSIC -->
+    <section class="tab" id="tab-music">
+      <header class="bar"><h1>Music</h1></header>
+      <div class="panel">
+        <label>Describe the music</label>
+        <textarea id="musicprompt" rows="2" placeholder="calm cinematic piano with soft strings, slow tempo"></textarea>
+        <div class="row">
+          <label>Length <select id="musicsecs"><option>15</option><option selected>30</option><option>60</option></select> s</label>
+          <button id="musicgo">Compose</button>
+        </div>
+        <p class="muted" style="margin-top:8px">MusicGen is for non-commercial use. Needs the Music pack installed.</p>
+        <div class="progress" id="musicprogress"></div>
+        <div id="musicresult"></div>
       </div>
     </section>
 

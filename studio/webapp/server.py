@@ -339,6 +339,41 @@ def do_set_settings(body):
     return {"ok": True}
 
 
+STORY_WRITER = ("You are a skilled creative writer. Write vivid, original stories with a strong opening, "
+                "clear structure, natural dialogue and a satisfying ending. Put a title on the first line.")
+
+
+def do_story(body, progress):
+    idea = (body.get("idea") or "a surprising original story").strip()
+    genre = (body.get("genre") or "adventure").strip()
+    words = {"short": 500, "medium": 1200, "long": 2500}.get(body.get("length", "short"), 500)
+    progress("Writing the story...")
+    text = c.llm(f"Write a {genre} story, about {words} words. Idea: {idea}", STORY_WRITER, stream=False)
+    d = c.new_output_dir("stories", idea)
+    (d / "story.md").write_text(text, encoding="utf-8")
+    return {"text": text, "folder": str(d)}
+
+
+def do_music(body, progress):
+    prompt = (body.get("prompt") or "calm cinematic piano").strip()
+    seconds = max(5, min(120, int(body.get("seconds", 30))))
+    d = c.new_output_dir("music", prompt)
+    piece = d / "piece.wav"
+    gen = min(seconds, 30)
+    progress(f"Composing {gen}s of music (first use loads the model)...")
+    ok = c.run_worker("audio-venv", "music_worker.py",
+                      {"prompt": prompt, "seconds": gen, "size": body.get("size", "small"), "out": str(piece)})
+    if not ok:
+        raise RuntimeError("Music pack not installed. Menu > AI Catalog > Music & sound effects pack.")
+    out = d / "music.wav"
+    if seconds > gen and piece.exists():
+        import audio_tools
+        audio_tools._loop(piece, out, seconds)
+    else:
+        piece.replace(out)
+    return {"audio": _serve_path(out), "folder": str(d)}
+
+
 # ------------------------------------------------------------------ HTTP
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -403,6 +438,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"job": run_bg(lambda prog: do_removebg(body, prog))})
             if path == "/api/videoedit":
                 return self._send(200, {"job": run_bg(lambda prog: do_videoedit(body, prog))})
+            if path == "/api/story":
+                return self._send(200, {"job": run_bg(lambda prog: do_story(body, prog))})
+            if path == "/api/music":
+                return self._send(200, {"job": run_bg(lambda prog: do_music(body, prog))})
             return self._send(404, {"error": "unknown endpoint"})
         except Exception as e:
             return self._send(200, {"error": str(e)})

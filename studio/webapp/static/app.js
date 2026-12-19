@@ -239,3 +239,32 @@ $("#vemusicgo").addEventListener("click", async () => {
   if (!audio){ $("#veprogress").textContent = "Choose a music file first."; return; }
   videoEdit({action:"music", audio, volume:0.2});
 });
+
+/* ---- stories ---- */
+let lastStory = "";
+$("#storygo").addEventListener("click", () => {
+  const idea = $("#storyidea").value.trim();
+  $("#storygo").disabled = true; $("#storyout").style.display = "none"; $("#storyaudio").innerHTML = "";
+  runJob("/api/story", {idea, genre:$("#storygenre").value, length:$("#storylen").value},
+    $("#storyprogress"),
+    r => { if (r && r.text){ lastStory = r.text; $("#storyout").textContent = r.text; $("#storyout").style.display = "block"; $("#storyread").disabled = false; } },
+    () => { $("#storygo").disabled = false; });
+});
+$("#storyread").addEventListener("click", () => {
+  if (!lastStory) return;
+  $("#storyread").disabled = true;
+  runJob("/api/tts", {text: lastStory.replace(/[#*_]/g,"")}, $("#storyprogress"),
+    r => { if (r && r.audio) $("#storyaudio").innerHTML = `<audio src="${r.audio}" controls autoplay style="margin-top:12px;width:100%"></audio>`; },
+    () => { $("#storyread").disabled = false; });
+});
+
+/* ---- music ---- */
+$("#musicgo").addEventListener("click", () => {
+  const prompt = $("#musicprompt").value.trim();
+  if (!prompt){ $("#musicprogress").textContent = "Describe the music first."; return; }
+  $("#musicgo").disabled = true; $("#musicresult").innerHTML = "";
+  runJob("/api/music", {prompt, seconds:parseInt($("#musicsecs").value,10)},
+    $("#musicprogress"),
+    r => { if (r && r.audio) $("#musicresult").innerHTML = `<audio src="${r.audio}" controls style="margin-top:14px;width:100%"></audio>`; },
+    () => { $("#musicgo").disabled = false; });
+});
