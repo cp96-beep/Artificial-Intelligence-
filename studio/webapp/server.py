@@ -22,7 +22,8 @@ HERE = Path(__file__).resolve().parent
 STUDIO = HERE.parent
 sys.path.insert(0, str(STUDIO))
 
-import common as c          # noqa: E402
+import common as c
+import modules_fw          # noqa: E402
 import providers            # noqa: E402
 
 STATIC = HERE / "static"
@@ -967,11 +968,36 @@ def do_schedule_cancel(body):
     return {"ok": False, "error": "Not found or already running."}
 
 
+def do_modules():
+    return modules_fw.modules_overview()
+
+
+def do_permissions():
+    return {"permissions": modules_fw.permission_list()}
+
+
+def do_set_permission(body):
+    return modules_fw.set_permission(body.get("key"), bool(body.get("granted")))
+
+
+def do_module_backup(body):
+    return modules_fw.backup_module(body.get("id"))
+
+
+def do_module_backups(body):
+    return {"backups": modules_fw.list_backups(body.get("id"))}
+
+
+def do_module_restore(body):
+    return modules_fw.restore_module(body.get("id"), body.get("file"))
+
+
 # ------------------------------------------------------------------ Guest Mode
 OWNER_ONLY = {
     "/api/settings", "/api/delete-model", "/api/install", "/api/cleanup",
     "/api/golden-make", "/api/golden-restore", "/api/suggest-improvement",
     "/api/open-agent", "/api/save-character", "/api/delete-character", "/api/guest-setpin",
+    "/api/permission", "/api/module-restore",
 }
 
 
@@ -1060,6 +1086,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, do_guest_off(body))
             if path == "/api/guest-setpin":
                 return self._send(200, do_guest_setpin(body))
+            if path == "/api/permission":
+                return self._send(200, do_set_permission(body))
+            if path == "/api/module-backup":
+                return self._send(200, do_module_backup(body))
+            if path == "/api/module-backups":
+                return self._send(200, do_module_backups(body))
+            if path == "/api/module-restore":
+                return self._send(200, do_module_restore(body))
             if path == "/api/chat":
                 return self._send(200, do_chat(body))
             if path == "/api/improve":
@@ -1171,6 +1205,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, do_golden())
         if path == "/api/guest":
             return self._send(200, do_guest())
+        if path == "/api/modules":
+            return self._send(200, do_modules())
+        if path == "/api/permissions":
+            return self._send(200, do_permissions())
         if path == "/api/schedule":
             return self._send(200, do_schedule_list())
         if path == "/api/crypto":
@@ -1201,27 +1239,66 @@ def find_port(start=8777):
     return start
 
 
-def main():
-    # log uncaught errors to a file (there is no console in app mode)
+PREFERRED_PORT = 8808
+
+
+def _log(msg):
+    """Write a dated line to app-log.txt so we can see what happened in app mode (no console)."""
     try:
-        logf = open(c.ROOT / "app-log.txt", "a", encoding="utf-8")
-        sys.stderr = logf
+        c.ROOT.mkdir(parents=True, exist_ok=True)
+        with open(c.ROOT / "app-log.txt", "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + str(msg) + "\n")
     except Exception:
         pass
-    port = int(os.environ.get("LOCALAI_APP_PORT") or find_port())
-    httpd = ThreadingHTTPServer((HOST, port), Handler)
-    # quit automatically when the window is closed (no more pings)
+
+
+def main():
+    _log("---- Local AI Studio window: starting ----")
+    try:
+        sys.stderr = open(c.ROOT / "app-log.txt", "a", encoding="utf-8")  # capture tracebacks too
+    except Exception:
+        pass
+    show_browser = "--no-browser" not in sys.argv
+    env_port = os.environ.get("LOCALAI_APP_PORT")
+
+    if env_port:
+        port = int(env_port)
+        httpd = ThreadingHTTPServer((HOST, port), Handler)
+    else:
+        # Single instance: if the app is already running on the fixed port, just
+        # open a window to it instead of starting a second server (this is what
+        # used to let repeated clicks pile up).
+        import socket
+        if show_browser:
+            try:
+                with socket.create_connection((HOST, PREFERRED_PORT), timeout=0.6):
+                    _log("already running; opening a window to the existing app")
+                    _open_window(f"http://{HOST}:{PREFERRED_PORT}/")
+                    return
+            except OSError:
+                pass
+        try:
+            httpd = ThreadingHTTPServer((HOST, PREFERRED_PORT), Handler)
+            port = PREFERRED_PORT
+        except OSError:
+            port = find_port()
+            httpd = ThreadingHTTPServer((HOST, port), Handler)
+
+    url = f"http://{HOST}:{port}/"
+    _log(f"serving at {url}")
+
+    # Quit automatically when the window is closed (no more heartbeat pings).
     def watchdog():
-        time.sleep(20)  # grace for first load
+        time.sleep(45)  # generous grace for the first load on a slow laptop
         while True:
             time.sleep(5)
-            if "--no-browser" not in sys.argv and time.time() - LAST_PING[0] > 30:
+            if show_browser and time.time() - LAST_PING[0] > 60:
+                _log("no heartbeat for 60s - the window was closed; quitting")
                 os._exit(0)
     threading.Thread(target=watchdog, daemon=True).start()
-    url = f"http://{HOST}:{port}/"
+
     print(f"Local AI Studio app running at {url}")
-    print("Keep this window open while using the app. Close it to quit.")
-    if "--no-browser" not in sys.argv:
+    if show_browser:
         _open_window(url)
     try:
         httpd.serve_forever()
@@ -1230,20 +1307,36 @@ def main():
 
 
 def _open_window(url):
-    """Open in an app-style window (Edge/Chrome --app), else the default browser."""
+    """Open the app in a clean app-style window (Edge / Chrome / Brave --app).
+    Never opens a console window; falls back to the default browser."""
     import shutil
     import subprocess
     if sys.platform.startswith("win"):
-        for exe in (r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-                    r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-                    shutil.which("chrome"), shutil.which("msedge")):
-            if exe and Path(exe).exists():
-                try:
-                    subprocess.Popen([exe, f"--app={url}", "--new-window"])
+        no_console = 0x08000000  # CREATE_NO_WINDOW - stops stray black windows
+        local = os.environ.get("LOCALAPPDATA", "")
+        candidates = [
+            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+            r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+            r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe",
+            r"C:\Program Files (x86)\BraveSoftware\Brave-Browser\Application\brave.exe",
+            os.path.join(local, r"BraveSoftware\Brave-Browser\Application\brave.exe"),
+            shutil.which("msedge"), shutil.which("chrome"), shutil.which("brave"),
+        ]
+        for exe in candidates:
+            try:
+                if exe and Path(exe).exists():
+                    subprocess.Popen([exe, f"--app={url}", "--new-window"], creationflags=no_console)
+                    _log(f"opened app window with {Path(exe).name}")
                     return
-                except Exception:
-                    pass
-        os.startfile(url)  # noqa
+            except Exception as e:
+                _log(f"could not launch {exe}: {e}")
+        try:
+            os.startfile(url)  # noqa - opens the default browser as a normal tab
+            _log("opened the default browser (no app-mode browser found)")
+        except Exception as e:
+            _log(f"could not open any browser: {e}")
     else:
         import webbrowser
         webbrowser.open(url)

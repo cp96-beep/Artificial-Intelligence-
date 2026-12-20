@@ -741,3 +741,47 @@ if($("#xtgo")) $("#xtgo").addEventListener("click", async () => {
              $("#xtresult").appendChild(v); } },
     () => { $("#xtgo").disabled = false; });
 });
+
+/* ---- Apps hub (module suite) ---- */
+const STATUS_COL = {partial:"var(--gold)", planned:"var(--muted)", ready:"var(--good)"};
+const STATUS_LBL = {partial:"Partly ready", planned:"Planned", ready:"Ready"};
+async function loadApps(){
+  const r = await api("/api/modules");
+  let html = "";
+  (r.modules||[]).forEach(m => {
+    const col = STATUS_COL[m.status]||"var(--muted)", lbl = STATUS_LBL[m.status]||m.status;
+    html += `<div class="panel" style="padding:14px 16px;margin-top:10px">`+
+      `<div class="modelrow" style="border:0;padding:0">`+
+      `<span><b>${m.name}</b> <span class="muted">— ${m.covers}</span>`+
+      `<div style="font-size:12.5px;color:${col}">● ${lbl}${m.note?(" · "+m.note):""}${m.backups?(" · "+m.backups+" backup(s)"):""}</div></span>`+
+      `<span style="display:flex;gap:6px"><button class="ghost small appbackup" data-id="${m.id}" style="flex:0 0 auto">Back up</button>`+
+      `<button class="ghost small apprestore" data-id="${m.id}" style="flex:0 0 auto"${m.backups?"":" disabled"}>Restore…</button></span>`+
+      `</div></div>`;
+  });
+  $("#appslist").innerHTML = html;
+  document.querySelectorAll(".appbackup").forEach(b => b.addEventListener("click", async () => {
+    b.disabled = true; $("#appsprogress").textContent = "Backing up "+b.dataset.id+"…";
+    const r = await api("/api/module-backup", {id:b.dataset.id});
+    $("#appsprogress").textContent = r.ok ? "Backup saved ✓" : ("⚠ "+(r.error||"")); b.disabled=false; loadApps();
+  }));
+  document.querySelectorAll(".apprestore").forEach(b => b.addEventListener("click", async () => {
+    const r = await api("/api/module-backups", {id:b.dataset.id});
+    const list = r.backups||[]; if(!list.length){ $("#appsprogress").textContent="No backups yet."; return; }
+    const pick = prompt("Restore which backup?\n\n"+list.map((x,i)=>`${i+1}. ${x.when}  (${x.file})`).join("\n")+"\n\nType a number:");
+    const n = parseInt(pick,10); if(!n || n<1 || n>list.length) return;
+    const rr = await api("/api/module-restore", {id:b.dataset.id, file:list[n-1].file});
+    $("#appsprogress").textContent = rr.ok ? ("Restored ✓ (safety backup "+rr.safety_backup+")") : ("⚠ "+(rr.error||""));
+    loadApps();
+  }));
+  loadPerms();
+}
+async function loadPerms(){
+  const r = await api("/api/permissions");
+  $("#permlist").innerHTML = (r.permissions||[]).map(p =>
+    `<label class="check" style="margin-top:8px"><input type="checkbox" class="permtoggle" data-k="${p.key}"${p.granted?" checked":""}> ${p.what}</label>`
+  ).join("");
+  document.querySelectorAll(".permtoggle").forEach(t => t.addEventListener("change", async () => {
+    await api("/api/permission", {key:t.dataset.k, granted:t.checked});
+  }));
+}
+document.querySelectorAll('.nav[data-tab="apps"]').forEach(b => b.addEventListener("click", loadApps));
