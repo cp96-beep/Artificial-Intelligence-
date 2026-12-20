@@ -26,4 +26,13 @@ except RuntimeError:
 sp = dict(sysinfo.specs(), ram_gb=32, vram_gb=0.0, nvidia=False)
 assert catalog.verdict([i for i in catalog.CATALOG if i["name"] == "qwen3.5:4b"][0], sp)[0] == "full"
 assert providers.is_local_url("http://127.0.0.1:1234/v1") and not providers.is_local_url("https://api.example.com/v1")
+
+# safetensors completeness guard (prevents the 'extends past end of file' crash from a failed download)
+import json as _json, struct as _struct
+_hdr = _json.dumps({"t": {"dtype": "F32", "shape": [2], "data_offsets": [0, 8]}}).encode()
+_good = c.ROOT / "good.safetensors"; _bad = c.ROOT / "bad.safetensors"
+_good.write_bytes(_struct.pack("<Q", len(_hdr)) + _hdr + b"\x00" * 8)
+_bad.write_bytes(_struct.pack("<Q", len(_hdr)) + _hdr + b"\x00" * 4)   # truncated
+assert c.safetensors_complete(_good) is True
+assert c.safetensors_complete(_bad) is False
 print("SMOKE TEST PASSED")

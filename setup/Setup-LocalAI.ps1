@@ -472,15 +472,52 @@ elseif (Ask 'Install ComfyUI for image & video generation? (about 5 GB plus mode
     & $cpy -m pip install -r (Join-Path $Comfy 'requirements.txt')
     if ($LASTEXITCODE -eq 0) { Ok 'ComfyUI installed.'; Note 'ComfyUI: installed' } else { Bad 'ComfyUI install had errors (see log).'; Note 'ComfyUI: FAILED' }
 
+    # Check a .safetensors file is fully downloaded (not truncated). Reads the header
+    # and confirms the largest tensor still fits inside the file. Pure PowerShell.
+    function Test-Safetensors($path) {
+        try {
+            if (-not (Test-Path $path)) { return $false }
+            $len = [double](Get-Item $path).Length
+            if ($len -lt 16) { return $false }
+            $fs = [System.IO.File]::OpenRead($path)
+            try {
+                $b8 = New-Object byte[] 8; [void]$fs.Read($b8, 0, 8)
+                $n = [System.BitConverter]::ToUInt64($b8, 0)
+                if ($n -le 0 -or $n -gt 200000000 -or (8 + $n) -gt $len) { return $false }
+                $hb = New-Object byte[] $n; [void]$fs.Read($hb, 0, $n)
+                $hdr = [System.Text.Encoding]::UTF8.GetString($hb) | ConvertFrom-Json
+                $maxEnd = [double]0
+                foreach ($prop in $hdr.PSObject.Properties) {
+                    if ($prop.Name -eq '__metadata__') { continue }
+                    $off = $prop.Value.data_offsets
+                    if ($off -and $off.Count -eq 2) { if ([double]$off[1] -gt $maxEnd) { $maxEnd = [double]$off[1] } }
+                }
+                return ($len -ge (8 + $n + $maxEnd))
+            } finally { $fs.Close() }
+        } catch { return $false }
+    }
+
     # model downloader (curl.exe is built into Windows 10/11, -C - resumes broken downloads)
     function Get-Model($url, $folder, $file, $label) {
         $dir = Join-Path $Comfy "models\$folder"
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
         $dest = Join-Path $dir $file
-        if ((Test-Path $dest) -and ((Get-Item $dest).Length -gt 1MB)) { Ok "$label already downloaded"; return }
+        $isSafet = $file -match '\.safetensors$'
+        if (Test-Path $dest) {
+            $okExisting = if ($isSafet) { Test-Safetensors $dest } else { ((Get-Item $dest).Length -gt 1MB) }
+            if ($okExisting) { Ok "$label already downloaded"; return }
+            Info "$label is incomplete from before - resuming the download..."
+        }
         Info "Downloading $label ..."
         & curl.exe -L -C - --fail -o $dest $url
-        if ($LASTEXITCODE -eq 0) { Ok "$label ready"; Note "Model $label : downloaded" } else { Bad "$label download failed - run setup again to resume"; Note "Model $label : FAILED" }
+        $ok = ($LASTEXITCODE -eq 0)
+        if ($ok -and $isSafet) { $ok = Test-Safetensors $dest }   # must be complete, not just present
+        if ($ok) {
+            Ok "$label ready"; Note "Model $label : downloaded"
+        } else {
+            # keep the partial so a re-run can resume it, but never report it as done
+            Bad "$label download did not finish - run setup again to resume it"; Note "Model $label : FAILED"
+        }
     }
 
     Say ''

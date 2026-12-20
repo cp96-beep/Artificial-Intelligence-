@@ -148,10 +148,14 @@ def do_image(body, progress):
             prompt = image_tools.improve_prompt(prompt)
         except Exception:
             pass
-    ckpts = comfy.checkpoints()
-    if not ckpts:
-        raise RuntimeError("No image model installed. Use the menu > AI Catalog to add SDXL or SD 1.5.")
-    ckpt = ckpts[0]
+    good, bad = c.valid_checkpoints(comfy)
+    if not good:
+        if bad:
+            raise RuntimeError("Your image model looks incomplete (a download didn't finish): " + ", ".join(bad)
+                               + ". Re-run setup to finish it, or add SD 1.5 from AI Catalog.")
+        raise RuntimeError("No image model installed. Use AI Catalog to add SDXL or SD 1.5.")
+    # prefer SD 1.5 for reliability on low VRAM; otherwise the first good one
+    ckpt = next((c0 for c0 in good if "v1-5" in c0.lower() or "sd15" in c0.lower()), good[0])
     w, h = c.image_size(ckpt, aspect)
     if ch and ch.get("description"):
         prompt = ch["description"] + ", " + prompt
@@ -223,10 +227,11 @@ def do_edit(body, progress):
     progress("Starting image engine...")
     if not comfy.ensure():
         raise RuntimeError("ComfyUI did not start.")
-    ckpts = comfy.checkpoints()
-    if not ckpts:
-        raise RuntimeError("No image model installed.")
-    ckpt = ckpts[0]
+    good, bad = c.valid_checkpoints(comfy)
+    if not good:
+        raise RuntimeError("No usable image model installed" + ((" (incomplete: " + ", ".join(bad) + ")") if bad else "")
+                           + ". Add SD 1.5 from AI Catalog or re-run setup.")
+    ckpt = next((c0 for c0 in good if "v1-5" in c0.lower() or "sd15" in c0.lower()), good[0])
     d = c.new_output_dir("images", "edit")
     src = _decode_dataurl(body.get("image"), d / "input.png")
     from PIL import Image

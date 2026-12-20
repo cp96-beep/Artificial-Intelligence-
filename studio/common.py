@@ -528,13 +528,66 @@ def make_continuous_video(shots, out_mp4, quality="1080p", aspect="wide", start_
     return Path(out_mp4)
 
 
+def safetensors_complete(path):
+    """True only if a .safetensors file is fully downloaded (not truncated).
+    Reads the header and checks the largest tensor still fits inside the file -
+    this catches the 'extends past the end of the file' crash from a failed download."""
+    try:
+        path = Path(path)
+        size = path.stat().st_size
+        if size < 16:
+            return False
+        with open(path, "rb") as f:
+            n = int.from_bytes(f.read(8), "little")
+            if n <= 0 or n > 200_000_000 or 8 + n > size:
+                return False
+            header = json.loads(f.read(n).decode("utf-8"))
+        max_end = 0
+        for name, meta in header.items():
+            if name == "__metadata__" or not isinstance(meta, dict):
+                continue
+            off = meta.get("data_offsets")
+            if isinstance(off, list) and len(off) == 2:
+                max_end = max(max_end, int(off[1]))
+        return size >= 8 + n + max_end
+    except Exception:
+        return False
+
+
+def checkpoint_file(name):
+    return ROOT / "ComfyUI" / "models" / "checkpoints" / name
+
+
+def checkpoint_is_ok(name):
+    """A checkpoint is usable unless it is a truncated .safetensors from a failed download."""
+    p = checkpoint_file(name)
+    if not p.exists():
+        return True  # ComfyUI listed it; trust ComfyUI for non-standard locations
+    if str(p).lower().endswith(".safetensors"):
+        return safetensors_complete(p)
+    return True
+
+
+def valid_checkpoints(comfy):
+    """ComfyUI's checkpoints minus any that are incomplete/corrupt."""
+    all_ck = comfy.checkpoints()
+    good = [c for c in all_ck if checkpoint_is_ok(c)]
+    bad = [c for c in all_ck if c not in good]
+    return good, bad
+
+
 def pick_checkpoint(comfy):
-    ckpts = comfy.checkpoints()
-    if not ckpts:
+    good, bad = valid_checkpoints(comfy)
+    if not good:
+        if bad:
+            raise RuntimeError("Your image model looks incomplete (a download didn't finish): "
+                               + ", ".join(bad) + ".\nRun the setup again to finish it, or delete it and use SD 1.5.")
         raise RuntimeError("No image model found. Run the setup again and download SDXL or SD 1.5.")
-    if len(ckpts) == 1:
-        return ckpts[0]
-    return ckpts[choose("Which image model?", ckpts)]
+    if bad:
+        print("  [!] Skipping an incomplete model: " + ", ".join(bad) + " (re-run setup to finish it).")
+    if len(good) == 1:
+        return good[0]
+    return good[choose("Which image model?", good)]
 
 
 def image_size(ckpt, aspect):
