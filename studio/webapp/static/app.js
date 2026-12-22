@@ -212,6 +212,7 @@ const _imgBody = () => ({
   prompt: $("#imgprompt").value.trim(), aspect: $("#imgaspect").value,
   count: parseInt($("#imgcount").value,10), improve: $("#imgimprove").checked,
   quality: $("#imgquality").value,
+  mode: ($("#imgmode") ? $("#imgmode").value : "normal"),
   negative: ($("#imgneg") ? $("#imgneg").value.trim() : "") });
 /* re-wire generate to include quality (override earlier handler) */
 $("#imggo").onclick = async () => {

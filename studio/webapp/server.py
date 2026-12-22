@@ -131,6 +131,9 @@ def do_image(body, progress):
     aspect = body.get("aspect", "square")
     improve = body.get("improve", True)
     steps = IMG_STEPS.get(body.get("quality", "standard"), 30)
+    # mode: normal / fast (LCM) / detail (hi-res fix). All run locally.
+    mode = body.get("mode", "normal")
+    img_lora = None; img_sampler = "dpmpp_2m"; img_sched = "karras"; img_cfg = 7.0; img_hires = 0.0
     seed = body.get("seed")
     seed = int(seed) if str(seed).strip() not in ("", "None", "null") else None
     # character / style consistency: prepend saved description and lock its seed
@@ -157,6 +160,15 @@ def do_image(body, progress):
     # prefer SD 1.5 for reliability on low VRAM; otherwise the first good one
     ckpt = next((c0 for c0 in good if "v1-5" in c0.lower() or "sd15" in c0.lower()), good[0])
     w, h = c.image_size(ckpt, aspect)
+    if mode == "fast":
+        lcm = c.find_lora("lcm")
+        if lcm:
+            img_lora, img_sampler, img_sched, img_cfg = lcm, "lcm", "sgm_uniform", 1.8
+            steps = min(steps, 8)
+        else:
+            progress("Fast mode needs the LCM pack (AI Catalog). Using normal mode.")
+    elif mode == "detail":
+        img_hires = 1.5
     if ch and ch.get("description"):
         prompt = ch["description"] + ", " + prompt
         if seed is None:
@@ -198,10 +210,10 @@ def do_image(body, progress):
             progress(f"Making picture {n} of {total}" + (f" (from {label})" if label else "") + "...")
             this_seed = (seed + i) if seed is not None else None
             neg = c.NEGATIVE + ((", " + body["negative"]) if body.get("negative") else "")
-            wf = (c.image_workflow(ckpt, prompt, negative=neg, width=w, height=h, steps=steps,
-                                   seed=this_seed, input_image=ref_name, denoise=ref_denoise)
-                  if ref_name else
-                  c.image_workflow(ckpt, prompt, negative=neg, width=w, height=h, steps=steps, seed=this_seed))
+            wf = c.image_workflow(ckpt, prompt, negative=neg, width=w, height=h, steps=steps,
+                                  seed=this_seed, input_image=ref_name, denoise=(ref_denoise if ref_name else 1.0),
+                                  sampler=img_sampler, scheduler=img_sched, cfg=img_cfg,
+                                  lora=img_lora, hires=img_hires)
             for f in comfy.run(wf, d):
                 u = _serve_path(f)
                 if u:

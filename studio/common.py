@@ -392,20 +392,24 @@ class Comfy:
 
 
 def image_workflow(ckpt, prompt, negative=NEGATIVE, width=1024, height=1024, seed=None,
-                   steps=25, cfg=7.0, denoise=1.0, input_image=None, prefix="studio"):
-    """Text-to-image, or image-to-image when input_image (an uploaded ComfyUI name) is given."""
+                   steps=25, cfg=7.0, denoise=1.0, input_image=None, prefix="studio",
+                   sampler="dpmpp_2m", scheduler="karras", lora=None, lora_strength=1.0,
+                   hires=0.0, hires_denoise=0.5):
+    """Text-to-image (or image-to-image with input_image).
+    lora: a LoRA file name applied to the model (used for LCM 'fast mode').
+    hires>1.0: hi-res fix - render, upscale the latent by that factor, then refine (sharper detail).
+    All of this runs locally in ComfyUI; nothing leaves the PC."""
     seed = seed if seed is not None else random.randint(1, 2**31)
     wf = {
         "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": ckpt}},
         "2": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt, "clip": ["1", 1]}},
         "3": {"class_type": "CLIPTextEncode", "inputs": {"text": negative, "clip": ["1", 1]}},
-        "5": {"class_type": "KSampler", "inputs": {
-            "seed": seed, "steps": steps, "cfg": cfg, "sampler_name": "dpmpp_2m", "scheduler": "karras",
-            "denoise": denoise, "model": ["1", 0], "positive": ["2", 0], "negative": ["3", 0],
-            "latent_image": ["4", 0]}},
-        "6": {"class_type": "VAEDecode", "inputs": {"samples": ["5", 0], "vae": ["1", 2]}},
-        "7": {"class_type": "SaveImage", "inputs": {"images": ["6", 0], "filename_prefix": prefix}},
     }
+    model_ref = ["1", 0]
+    if lora:  # LCM (or any) LoRA on the model only
+        wf["L"] = {"class_type": "LoraLoaderModelOnly",
+                   "inputs": {"lora_name": lora, "strength_model": lora_strength, "model": ["1", 0]}}
+        model_ref = ["L", 0]
     if input_image:
         wf["8"] = {"class_type": "LoadImage", "inputs": {"image": input_image}}
         wf["9"] = {"class_type": "ImageScale", "inputs": {"image": ["8", 0], "upscale_method": "lanczos",
@@ -413,6 +417,22 @@ def image_workflow(ckpt, prompt, negative=NEGATIVE, width=1024, height=1024, see
         wf["4"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["9", 0], "vae": ["1", 2]}}
     else:
         wf["4"] = {"class_type": "EmptyLatentImage", "inputs": {"width": width, "height": height, "batch_size": 1}}
+    wf["5"] = {"class_type": "KSampler", "inputs": {
+        "seed": seed, "steps": steps, "cfg": cfg, "sampler_name": sampler, "scheduler": scheduler,
+        "denoise": denoise, "model": model_ref, "positive": ["2", 0], "negative": ["3", 0],
+        "latent_image": ["4", 0]}}
+    final_latent = ["5", 0]
+    if hires and hires > 1.0:
+        wf["10"] = {"class_type": "LatentUpscale", "inputs": {
+            "samples": ["5", 0], "upscale_method": "nearest-exact",
+            "width": int(width * hires), "height": int(height * hires), "crop": "disabled"}}
+        wf["11"] = {"class_type": "KSampler", "inputs": {
+            "seed": seed, "steps": max(10, steps), "cfg": cfg, "sampler_name": sampler, "scheduler": scheduler,
+            "denoise": hires_denoise, "model": model_ref, "positive": ["2", 0], "negative": ["3", 0],
+            "latent_image": ["10", 0]}}
+        final_latent = ["11", 0]
+    wf["6"] = {"class_type": "VAEDecode", "inputs": {"samples": final_latent, "vae": ["1", 2]}}
+    wf["7"] = {"class_type": "SaveImage", "inputs": {"images": ["6", 0], "filename_prefix": prefix}}
     return wf
 
 
@@ -618,6 +638,17 @@ def safetensors_complete(path):
 
 def checkpoint_file(name):
     return ROOT / "ComfyUI" / "models" / "checkpoints" / name
+
+
+def find_lora(fragment):
+    """Find a LoRA file (e.g. the LCM speed LoRA) by a name fragment, or None."""
+    d = ROOT / "ComfyUI" / "models" / "loras"
+    if not d.exists():
+        return None
+    for f in sorted(d.glob("*.safetensors")):
+        if fragment.lower() in f.name.lower():
+            return f.name
+    return None
 
 
 def checkpoint_is_ok(name):
