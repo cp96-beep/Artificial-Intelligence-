@@ -427,15 +427,21 @@ FRAMES_PER_PART = 121          # 121 frames = ~5 seconds per part
 
 # generation size -> (width, height); output is then scaled to the final resolution
 VIDEO_SIZES = {
+    ("480p", "wide"): (832, 480), ("480p", "tall"): (480, 832),                # lightest - best for 6 GB cards
     ("720p", "wide"): (1280, 704), ("720p", "tall"): (704, 1280),
     ("1080p", "wide"): (1280, 704), ("1080p", "tall"): (704, 1280),            # made at 720p, upscaled
     ("1080p-native", "wide"): (1920, 1088), ("1080p-native", "tall"): (1088, 1920),
     ("1080p-ai", "wide"): (1280, 704), ("1080p-ai", "tall"): (704, 1280),            # made at 720p, AI upscaled
 }
-FINAL_SIZES = {("720p", "wide"): (1280, 720), ("720p", "tall"): (720, 1280),
+FINAL_SIZES = {("480p", "wide"): (832, 480), ("480p", "tall"): (480, 832),
+               ("720p", "wide"): (1280, 720), ("720p", "tall"): (720, 1280),
                ("1080p", "wide"): (1920, 1080), ("1080p", "tall"): (1080, 1920),
                ("1080p-native", "wide"): (1920, 1080), ("1080p-native", "tall"): (1080, 1920),
                ("1080p-ai", "wide"): (1920, 1080), ("1080p-ai", "tall"): (1080, 1920)}
+
+
+def _model_in(folder, name):
+    return ROOT / "ComfyUI" / "models" / folder / name
 
 
 def video_models(comfy):
@@ -444,6 +450,15 @@ def video_models(comfy):
     vae = comfy.find_file("VAELoader", "vae_name", "wan2.2_vae")
     if not (unet and clip and vae):
         raise RuntimeError("Video model files are missing. Run the setup again and download the Wan 2.2 video model.")
+    # Catch an incomplete download (same failure that corrupted the SDXL model) before ComfyUI crashes.
+    incomplete = []
+    for folder, name in (("diffusion_models", unet), ("text_encoders", clip), ("vae", vae)):
+        f = _model_in(folder, name)
+        if f.exists() and str(f).lower().endswith(".safetensors") and not safetensors_complete(f):
+            incomplete.append(name)
+    if incomplete:
+        raise RuntimeError("The video model didn't download fully: " + ", ".join(incomplete)
+                           + ".\nRun the setup again to finish it (it resumes where it stopped), then try again.")
     return unet, clip, vae
 
 
@@ -476,6 +491,27 @@ def wan22_workflow(unet, clip, vae, prompt, negative=VIDEO_NEGATIVE, width=1280,
     return wf
 
 
+def _encode_frames(files, out_mp4, fw, fh, fps=None, sharpen=True):
+    """Encode a list of PNG frames into one mp4 at the final size. Used for each saved part."""
+    files = list(files)
+    if not files:
+        return None
+    fps = fps or VIDEO_FPS
+    tmp = Path(out_mp4).parent / ("_seq_" + Path(out_mp4).stem)
+    tmp.mkdir(parents=True, exist_ok=True)
+    try:
+        for j, f in enumerate(files):
+            shutil.copy(f, tmp / f"f{j:06}.png")
+        vf = f"scale={fw}:{fh}:flags=lanczos:force_original_aspect_ratio=increase,crop={fw}:{fh}"
+        if sharpen:
+            vf += ",unsharp=5:5:0.4"
+        ffmpeg(["-framerate", VIDEO_FPS, "-i", tmp / "f%06d.png", "-vf", vf + ",format=yuv420p",
+                "-r", f"{fps}", "-c:v", "libx264", "-preset", "medium", "-crf", "18", out_mp4])
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return Path(out_mp4)
+
+
 def make_continuous_video(shots, out_mp4, quality="1080p", aspect="wide", start_image=None,
                           seed=None, work_dir=None, max_seconds=None, steps=24, smooth=False,
                           sharpen=True, cfg=5.0, negative=VIDEO_NEGATIVE):
@@ -494,20 +530,46 @@ def make_continuous_video(shots, out_mp4, quality="1080p", aspect="wide", start_
     seed = seed if seed is not None else random.randint(1, 2**31)
     current = comfy.upload(start_image) if start_image else None
     count = 0
+    # Each finished part is saved as its own clip next to the final video, so a part is
+    # never lost if a later part fails. They are named <name>_part01.mp4, _part02.mp4, ...
+    parts_out = Path(out_mp4).parent / "parts"
+    parts_out.mkdir(parents=True, exist_ok=True)
+    stem = Path(out_mp4).stem
+    saved_parts = []
+    failed_at = None
     for i, shot in enumerate(shots, 1):
         print(f"\n  Part {i}/{len(shots)}: {shot[:90]}")
-        wf = wan22_workflow(unet, clip, vae, shot, negative=negative, width=gw, height=gh, start_image=current,
-                            seed=seed + i, steps=steps, cfg=cfg, prefix=f"studio_part{i:03}")
-        part_dir = work / f"part{i:03}"
-        files = sorted(f for f in comfy.run(wf, part_dir) if f.suffix.lower() == ".png")
-        if not files:
-            raise RuntimeError("No frames came back from ComfyUI.")
+        try:
+            wf = wan22_workflow(unet, clip, vae, shot, negative=negative, width=gw, height=gh, start_image=current,
+                                seed=seed + i, steps=steps, cfg=cfg, prefix=f"studio_part{i:03}")
+            part_dir = work / f"part{i:03}"
+            files = sorted(f for f in comfy.run(wf, part_dir) if f.suffix.lower() == ".png")
+            if not files:
+                raise RuntimeError("No frames came back from ComfyUI.")
+        except Exception as e:
+            print(f"  [X] part {i} failed: {str(e)[:160]}")
+            failed_at = i
+            break
+        # save THIS part as a standalone clip immediately (so it survives any later failure)
+        part_clip = parts_out / f"{stem}_part{i:02}.mp4"
+        try:
+            _encode_frames(files, part_clip, fw, fh, fps=VIDEO_FPS, sharpen=sharpen)
+            saved_parts.append(part_clip)
+            print(f"  [saved] {part_clip.name}")
+        except Exception as e:
+            print(f"  [!] could not save part {i} clip: {str(e)[:120]}")
         # skip the first frame of later parts - it repeats the previous part's last frame
         for f in (files[1:] if (current and i > 1) else files):
             shutil.copy(f, frames_dir / f"f{count:06}.png")
             count += 1
         current = comfy.upload(files[-1])
         print(f"  [OK] part {i} done ({len(files) / VIDEO_FPS:.1f}s)")
+    if count == 0:
+        raise RuntimeError("The first video part failed, so there is nothing to save. "
+                           "On a 6 GB card, try 480p and a shorter clip.")
+    if failed_at:
+        print(f"\n  [!] Stopped at part {failed_at}. Keeping the {len(saved_parts)} finished part(s) "
+              f"and joining them into the video so your work isn't lost.")
     if quality == "1080p-ai":
         print("\n  AI upscaling every frame to 1080p (sharper - takes a while)...")
         up_dir = work / "frames_up"

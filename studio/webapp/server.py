@@ -282,6 +282,19 @@ def do_tts(body, progress):
 VID_STEPS = {"fast": 16, "standard": 24, "best": 30}
 
 
+def _friendly_gpu_error(e, quality="720p"):
+    """Turn a raw GPU/ComfyUI error into plain guidance for a 6 GB card."""
+    msg = str(e)
+    low = msg.lower()
+    if "out of memory" in low or "cuda" in low or "alloc" in low:
+        tip = "" if quality == "480p" else " Try 480p and a 5-second clip - that is the lightest setting."
+        return ("Your graphics card ran out of memory while making the video." + tip
+                + " Any parts that finished were saved in the video's 'parts' folder.")
+    if "didn't download fully" in low or "incomplete" in low or "extends past" in low:
+        return msg  # already a clear 'finish the download' message
+    return msg
+
+
 def do_video(body, progress):
     prompt = (body.get("prompt") or "").strip()
     if not prompt:
@@ -311,10 +324,16 @@ def do_video(body, progress):
     if body.get("image"):
         start_img = _decode_dataurl(body["image"], d / "start.png")
     progress("Starting video engine - each 5s part can take several minutes...")
-    out = c.make_continuous_video(shots, d / "clip.mp4", quality, aspect, start_image=start_img,
-                                  max_seconds=seconds, work_dir=d / "parts", steps=steps, smooth=smooth,
-                                  cfg=cfg, negative=neg)
-    return {"video": _serve_path(out), "folder": str(d)}
+    try:
+        out = c.make_continuous_video(shots, d / "clip.mp4", quality, aspect, start_image=start_img,
+                                      max_seconds=seconds, work_dir=d / "parts", steps=steps, smooth=smooth,
+                                      cfg=cfg, negative=neg)
+    except Exception as e:
+        raise RuntimeError(_friendly_gpu_error(e, quality))
+    import pathlib
+    part_clips = sorted((d / "parts").glob("clip_part*.mp4"))
+    return {"video": _serve_path(out), "folder": str(d),
+            "parts": [_serve_path(p) for p in part_clips]}
 
 
 def do_video_extend(body, progress):

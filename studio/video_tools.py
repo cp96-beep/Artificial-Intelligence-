@@ -7,11 +7,12 @@ import common as c
 
 def _quality_aspect():
     q = c.choose("Video quality", [
+        "480p (lightest - best for a 6 GB card)",
+        "720p (good balance)",
         "1080p (made at 720p, upscaled - recommended)",
         "1080p AI-upscaled (sharpest, adds time)",
-        "720p (faster)",
-        "1080p native (needs a 16 GB+ graphics card, very slow)"], 1)
-    quality = ["1080p", "1080p-ai", "720p", "1080p-native"][q]
+        "1080p native (needs a 16 GB+ graphics card, very slow)"], 2)
+    quality = ["480p", "720p", "1080p", "1080p-ai", "1080p-native"][q]
     a = c.choose("Shape", ["Wide 16:9 (YouTube)", "Tall 9:16 (Shorts / Reels / TikTok)"], 1)
     return quality, ["wide", "tall"][a]
 

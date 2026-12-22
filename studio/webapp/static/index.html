@@ -130,7 +130,7 @@
         <textarea id="vidneg" rows="1" placeholder="flicker, warping, distorted faces, jitter"></textarea>
         <div class="row">
           <label>Length <select id="vidsecs"><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>
-          <label>Quality <select id="vidqual"><option value="1080p">1080p (upscaled)</option><option value="720p">720p (faster)</option></select></label>
+          <label>Quality <select id="vidqual"><option value="480p">480p (lightest, best for 6 GB)</option><option value="720p" selected>720p</option><option value="1080p">1080p (upscaled)</option></select></label>
           <label>Shape <select id="vidaspect"><option value="wide">Wide 16:9</option><option value="tall">Tall 9:16</option></select></label>
           <label>Effort <select id="vidlevel"><option value="fast">Fast</option><option value="standard" selected>Standard</option><option value="best">Best (slow)</option></select></label>
           <label>Motion <select id="vidmotion"><option value="subtle">Subtle</option><option value="normal" selected>Normal</option><option value="strong">Strong</option></select></label>
@@ -169,7 +169,7 @@
         <textarea id="xtprompt" rows="2" placeholder="the camera keeps gliding forward as the sun sets"></textarea>
         <div class="row">
           <label>Add length <select id="xtsecs"><option>5</option><option>10</option><option>15</option></select> s</label>
-          <label>Quality <select id="xtqual"><option value="720p">720p</option><option value="1080p" selected>1080p</option></select></label>
+          <label>Quality <select id="xtqual"><option value="480p">480p</option><option value="720p" selected>720p</option><option value="1080p">1080p</option></select></label>
           <label>Shape <select id="xtaspect"><option value="wide">Wide</option><option value="tall">Tall</option></select></label>
           <label>Motion <select id="xtmotion"><option value="subtle">Subtle</option><option value="normal" selected>Normal</option><option value="strong">Strong</option></select></label>
           <button id="xtgo">Extend</button>

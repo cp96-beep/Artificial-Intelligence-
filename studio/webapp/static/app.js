@@ -124,7 +124,16 @@ $("#vidgo").addEventListener("click", () => {
   $("#vidgo").disabled = true; $("#vidresult").innerHTML = "";
   runJob("/api/video", {prompt, seconds:parseInt($("#vidsecs").value,10), quality:$("#vidqual").value, aspect:$("#vidaspect").value},
     $("#vidprogress"),
-    r => { if (r && r.video) $("#vidresult").innerHTML = `<video src="${r.video}" controls style="margin-top:14px;max-width:100%;border-radius:12px;border:1px solid var(--line)"></video>`; },
+    r => {
+      if (!r || !r.video) return;
+      let html = `<video src="${r.video}" controls style="margin-top:14px;max-width:100%;border-radius:12px;border:1px solid var(--line)"></video>`;
+      if (r.parts && r.parts.length > 1) {
+        html += `<div class="muted" style="font-size:12.5px;margin-top:8px">Each part was also saved on its own:</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">`;
+        r.parts.forEach((u,i) => { html += `<a href="${u}" target="_blank" class="chip" style="text-decoration:none">Part ${i+1}</a>`; });
+        html += `</div>`;
+      }
+      $("#vidresult").innerHTML = html;
+    },
     () => { $("#vidgo").disabled = false; });
 });
 
@@ -245,7 +254,16 @@ $("#vidgo").onclick = async () => {
     motion: ($("#vidmotion")?$("#vidmotion").value:"normal"),
     negative: ($("#vidneg")?$("#vidneg").value.trim():"")},
     $("#vidprogress"),
-    r => { if (r && r.video) $("#vidresult").innerHTML = `<video src="${r.video}" controls style="margin-top:14px;max-width:100%;border-radius:12px;border:1px solid var(--line)"></video>`; },
+    r => {
+      if (!r || !r.video) return;
+      let html = `<video src="${r.video}" controls style="margin-top:14px;max-width:100%;border-radius:12px;border:1px solid var(--line)"></video>`;
+      if (r.parts && r.parts.length > 1) {
+        html += `<div class="muted" style="font-size:12.5px;margin-top:8px">Each part was also saved on its own:</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">`;
+        r.parts.forEach((u,i) => { html += `<a href="${u}" target="_blank" class="chip" style="text-decoration:none">Part ${i+1}</a>`; });
+        html += `</div>`;
+      }
+      $("#vidresult").innerHTML = html;
+    },
     () => { $("#vidgo").disabled = false; });
 };
 
