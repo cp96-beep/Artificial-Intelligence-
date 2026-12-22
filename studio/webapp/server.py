@@ -163,40 +163,49 @@ def do_image(body, progress):
             seed = ch.get("seed")
     d = c.new_output_dir("images", prompt)
     (d / "prompt.txt").write_text(prompt, encoding="utf-8")
-    # reference image: use it as an img2img starting point to keep the subject/look.
-    # Works on plain ComfyUI today; full IP-Adapter face-locking comes once those nodes are installed.
-    ref_name = None
-    ref_denoise = 1.0
-    ref_src = body.get("ref_image")
-    if not ref_src and ch and ch.get("ref_file") and Path(ch["ref_file"]).exists():
-        ref_src = "file:" + ch["ref_file"]
-    if ref_src:
-        try:
-            if ref_src.startswith("file:"):
-                ref_path = Path(ref_src[5:])
-            else:
-                ref_path = _decode_dataurl(ref_src, d / "reference.png")
-            ref_name = comfy.upload(ref_path)
-            # strength 0..1 = how much freedom to change it; keep 0.35..0.85
-            strength = float(body.get("ref_strength", 0.65))
-            ref_denoise = max(0.2, min(0.95, strength))
-        except Exception as e:
-            progress("Reference image skipped: " + str(e)[:60])
-            ref_name = None
+    # Reference images (img2img starting points to keep the subject/look). You can pass
+    # several in 'ref_images' to run the SAME generation on each one at once (batch by reference).
+    strength = float(body.get("ref_strength", 0.65))
+    ref_denoise = max(0.2, min(0.95, strength))
+    refs = []  # list of (label, comfy_name)
+    ref_sources = body.get("ref_images") if isinstance(body.get("ref_images"), list) else None
+    if ref_sources:
+        for ri, src in enumerate(ref_sources, 1):
+            try:
+                rp = _decode_dataurl(src, d / f"reference{ri}.png")
+                refs.append((f"ref{ri}", comfy.upload(rp)))
+            except Exception as e:
+                progress(f"Reference {ri} skipped: {str(e)[:50]}")
+    else:
+        ref_src = body.get("ref_image")
+        if not ref_src and ch and ch.get("ref_file") and Path(ch["ref_file"]).exists():
+            ref_src = "file:" + ch["ref_file"]
+        if ref_src:
+            try:
+                rp = Path(ref_src[5:]) if ref_src.startswith("file:") else _decode_dataurl(ref_src, d / "reference.png")
+                refs.append(("ref", comfy.upload(rp)))
+            except Exception as e:
+                progress("Reference image skipped: " + str(e)[:60])
+    if not refs:
+        refs = [(None, None)]  # plain text-to-image
+
     urls = []
-    for i in range(count):
-        progress(f"Making picture {i + 1} of {count} (quality: {body.get('quality','standard')})...")
-        this_seed = (seed + i) if seed is not None else None
-        neg = c.NEGATIVE + ((", " + body["negative"]) if body.get("negative") else "")
-        if ref_name:
-            files = comfy.run(c.image_workflow(ckpt, prompt, negative=neg, width=w, height=h, steps=steps,
-                                               seed=this_seed, input_image=ref_name, denoise=ref_denoise), d)
-        else:
-            files = comfy.run(c.image_workflow(ckpt, prompt, negative=neg, width=w, height=h, steps=steps, seed=this_seed), d)
-        for f in files:
-            u = _serve_path(f)
-            if u:
-                urls.append(u)
+    total = len(refs) * count
+    n = 0
+    for label, ref_name in refs:
+        for i in range(count):
+            n += 1
+            progress(f"Making picture {n} of {total}" + (f" (from {label})" if label else "") + "...")
+            this_seed = (seed + i) if seed is not None else None
+            neg = c.NEGATIVE + ((", " + body["negative"]) if body.get("negative") else "")
+            wf = (c.image_workflow(ckpt, prompt, negative=neg, width=w, height=h, steps=steps,
+                                   seed=this_seed, input_image=ref_name, denoise=ref_denoise)
+                  if ref_name else
+                  c.image_workflow(ckpt, prompt, negative=neg, width=w, height=h, steps=steps, seed=this_seed))
+            for f in comfy.run(wf, d):
+                u = _serve_path(f)
+                if u:
+                    urls.append(u)
     return {"images": urls, "prompt": prompt, "folder": str(d)}
 
 

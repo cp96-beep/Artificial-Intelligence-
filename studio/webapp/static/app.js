@@ -396,6 +396,18 @@ if ($("#imgsavechar")) $("#imgsavechar").addEventListener("click", async () => {
   await api("/api/save-character", {name, description, seed, kind:"character", ref_image:refimg});
   loadChars(); $("#imgprogress").textContent = `Saved "${name}" — pick it from Character / Style to reuse the same look.`;
 });
+async function filesToDataURLs(input){
+  const out = [];
+  for (const f of (input.files||[])) {
+    out.push(await new Promise(res => { const r=new FileReader(); r.onload=()=>res(r.result); r.readAsDataURL(f); }));
+  }
+  return out;
+}
+if($("#imgrefs")) $("#imgrefs").addEventListener("change", () => {
+  const n = ($("#imgrefs").files||[]).length;
+  $("#imgrefscount").textContent = n ? `${n} reference image(s) — will make ${n}× your "How many" count` : "";
+});
+if($("#imgrefsclear")) $("#imgrefsclear").addEventListener("click", () => { $("#imgrefs").value=""; $("#imgrefscount").textContent=""; });
 if($("#imgref")) $("#imgref").addEventListener("change", async () => {
   const u = await fileToDataURL($("#imgref"));
   $("#imgrefpreview").innerHTML = u ? `<img src="${u}" style="max-height:140px;margin-top:10px;border-radius:10px;border:1px solid var(--line)">` : "";
@@ -407,8 +419,10 @@ const _imgGo = $("#imggo").onclick;
 $("#imggo").onclick = async () => {
   const b = _imgBody(); b.seed = $("#imgseed") ? $("#imgseed").value : "";
   b.character = $("#imgchar") ? $("#imgchar").value : "";
-  const refimg = $("#imgref") ? await fileToDataURL($("#imgref")) : null;
-  if (refimg){ b.ref_image = refimg; b.ref_strength = parseFloat($("#imgrefstrength").value); }
+  const refMany = $("#imgrefs") ? await filesToDataURLs($("#imgrefs")) : [];
+  if (refMany.length){ b.ref_images = refMany; b.ref_strength = parseFloat($("#imgrefstrength").value); }
+  else { const refimg = $("#imgref") ? await fileToDataURL($("#imgref")) : null;
+         if (refimg){ b.ref_image = refimg; b.ref_strength = parseFloat($("#imgrefstrength").value); } }
   if (!b.prompt){ $("#imgprogress").textContent = "Describe the picture first."; return; }
   $("#imggo").disabled = true; $("#imggrid").innerHTML = "";
   runJob("/api/image", b, $("#imgprogress"),

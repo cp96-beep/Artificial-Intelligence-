@@ -90,6 +90,12 @@
         </div>
         <div id="imgrefpreview"></div>
         <p class="muted" style="font-size:12px;margin-top:4px">Uses your picture as a starting point (works now). Full face-locking comes after installing the IP-Adapter pack from AI Catalog.</p>
+        <label style="margin-top:12px">Batch by reference — upload several pictures to run the <b>same</b> prompt on each at once</label>
+        <div class="row" style="margin-top:6px">
+          <input type="file" id="imgrefs" accept="image/*" multiple>
+          <button class="ghost small" id="imgrefsclear" style="flex:0 0 auto">Clear</button>
+        </div>
+        <div id="imgrefscount" class="muted" style="font-size:12px;margin-top:4px"></div>
         <div class="progress" id="imgprogress"></div>
         <div class="grid" id="imggrid"></div>
       </div>
