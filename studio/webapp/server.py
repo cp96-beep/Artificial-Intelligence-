@@ -31,7 +31,7 @@ HOST = "127.0.0.1"
 
 # background jobs: id -> {status, progress, result, error}
 JOBS = {}
-LAST_PING = [time.time()]
+LAST_PING = [None]  # set on first /api/ping; watchdog won't quit until the page has pinged once
 
 
 def job_new():
@@ -1337,14 +1337,18 @@ def main():
         time.sleep(45)  # generous grace for the first load on a slow laptop
         while True:
             time.sleep(5)
-            if show_browser and time.time() - LAST_PING[0] > 60:
-                _log("no heartbeat for 60s - the window was closed; quitting")
+            lp = LAST_PING[0]
+            # Only quit if the page loaded and pinged at least once, then stopped (window closed).
+            # If it never pinged (auto-open failed), keep serving so the app can be opened manually.
+            if show_browser and lp is not None and time.time() - lp > 60:
+                _log("window closed (no heartbeat for 60s); quitting")
                 os._exit(0)
     threading.Thread(target=watchdog, daemon=True).start()
 
     print(f"Local AI Studio app running at {url}")
     if show_browser:
-        _open_window(url)
+        # open the window shortly AFTER serving starts, so the page is reachable immediately
+        threading.Thread(target=lambda: (time.sleep(1.0), _open_window(url)), daemon=True).start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
@@ -1360,14 +1364,15 @@ def _open_window(url):
         no_console = 0x08000000  # CREATE_NO_WINDOW - stops stray black windows
         local = os.environ.get("LOCALAPPDATA", "")
         candidates = [
-            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
             r"C:\Program Files\Google\Chrome\Application\chrome.exe",
             r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+            os.path.join(local, r"Google\Chrome\Application\chrome.exe"),
+            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
             r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe",
             r"C:\Program Files (x86)\BraveSoftware\Brave-Browser\Application\brave.exe",
             os.path.join(local, r"BraveSoftware\Brave-Browser\Application\brave.exe"),
-            shutil.which("msedge"), shutil.which("chrome"), shutil.which("brave"),
+            shutil.which("chrome"), shutil.which("msedge"), shutil.which("brave"),
         ]
         for exe in candidates:
             try:
