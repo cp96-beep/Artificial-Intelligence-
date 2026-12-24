@@ -61,8 +61,13 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Latest build (auto)
-          prerelease: true
+          name: Local AI Studio - newest build
+          body: |
+            The newest build - always download this one.
+            1. Download LocalAIStudio-Setup.exe below and run it.
+            2. Run the Setup Wizard (this copies the new code into Z:\LocalAI).
+          prerelease: false
+          make_latest: true
           files: dist/*
 
       - name: Publish versioned release (on a v* tag)
