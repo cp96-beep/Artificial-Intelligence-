@@ -318,7 +318,17 @@ if (-not (Test-Path $StudioSrc)) { Bad "Studio files not found next to this setu
 elseif (-not $py) { Warn 'Python not found - skipping. (If you just installed it, close this window and run setup again.)' }
 else {
     Ok "Using $($py.Ver)"
-    Copy-Item -Path $StudioSrc -Destination $Root -Recurse -Force
+    # Stop any running app so its files (server.py etc.) aren't locked - otherwise the update
+    # silently keeps the OLD code and nothing changes.
+    Get-Process pythonw, python -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -and ($_.Path -like "$Root*") } |
+        ForEach-Object { try { $_.Kill() } catch {} }
+    Start-Sleep -Milliseconds 500
+    # Copy the latest studio code INTO Z:\LocalAI\studio (contents copy, overwriting - avoids folder nesting)
+    $StudioDst = Join-Path $Root 'studio'
+    New-Item -ItemType Directory -Force -Path $StudioDst | Out-Null
+    Copy-Item -Path (Join-Path $StudioSrc '*') -Destination $StudioDst -Recurse -Force
+    Ok 'Latest app code copied to this drive.'
     Copy-Item (Join-Path $PSScriptRoot 'Update-LocalAI.ps1') $Tools -Force
     $VenvPy = New-Venv (Join-Path $Root 'venv') $py
     & $VenvPy -m pip install -r (Join-Path $Root 'studio\requirements.txt') --quiet
