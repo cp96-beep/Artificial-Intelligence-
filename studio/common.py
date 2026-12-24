@@ -24,9 +24,11 @@ DEFAULTS = {
 
 STUDIO_DIR = Path(__file__).resolve().parent
 
-NEGATIVE = ("blurry, low quality, distorted, deformed, bad anatomy, extra fingers, fused fingers, "
-            "mutated hands, poorly drawn hands, poorly drawn face, malformed limbs, long neck, "
-            "watermark, text, signature, jpeg artifacts, ugly")
+NEGATIVE = ("worst quality, low quality, lowres, blurry, jpeg artifacts, deformed, disfigured, "
+            "bad anatomy, bad proportions, extra limbs, missing limbs, extra fingers, missing fingers, "
+            "fused fingers, mutated hands, poorly drawn hands, malformed hands, poorly drawn face, "
+            "mutation, ugly, long neck, duplicate, cloned face, cropped, out of frame, "
+            "watermark, text, signature, username, oversaturated, washed out")
 
 
 # ------------------------------------------------------------------ settings
@@ -394,7 +396,7 @@ class Comfy:
 def image_workflow(ckpt, prompt, negative=NEGATIVE, width=1024, height=1024, seed=None,
                    steps=25, cfg=7.0, denoise=1.0, input_image=None, prefix="studio",
                    sampler="dpmpp_2m", scheduler="karras", lora=None, lora_strength=1.0,
-                   hires=0.0, hires_denoise=0.5):
+                   hires=0.0, hires_denoise=0.5, vae=None):
     """Text-to-image (or image-to-image with input_image).
     lora: a LoRA file name applied to the model (used for LCM 'fast mode').
     hires>1.0: hi-res fix - render, upscale the latent by that factor, then refine (sharper detail).
@@ -406,6 +408,10 @@ def image_workflow(ckpt, prompt, negative=NEGATIVE, width=1024, height=1024, see
         "3": {"class_type": "CLIPTextEncode", "inputs": {"text": negative, "clip": ["1", 1]}},
     }
     model_ref = ["1", 0]
+    vae_ref = ["1", 2]  # checkpoint's built-in VAE
+    if vae:  # a dedicated VAE (fixes washed-out colours)
+        wf["V"] = {"class_type": "VAELoader", "inputs": {"vae_name": vae}}
+        vae_ref = ["V", 0]
     if lora:  # LCM (or any) LoRA on the model only
         wf["L"] = {"class_type": "LoraLoaderModelOnly",
                    "inputs": {"lora_name": lora, "strength_model": lora_strength, "model": ["1", 0]}}
@@ -414,7 +420,7 @@ def image_workflow(ckpt, prompt, negative=NEGATIVE, width=1024, height=1024, see
         wf["8"] = {"class_type": "LoadImage", "inputs": {"image": input_image}}
         wf["9"] = {"class_type": "ImageScale", "inputs": {"image": ["8", 0], "upscale_method": "lanczos",
                                                           "width": width, "height": height, "crop": "center"}}
-        wf["4"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["9", 0], "vae": ["1", 2]}}
+        wf["4"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["9", 0], "vae": vae_ref}}
     else:
         wf["4"] = {"class_type": "EmptyLatentImage", "inputs": {"width": width, "height": height, "batch_size": 1}}
     wf["5"] = {"class_type": "KSampler", "inputs": {
@@ -431,7 +437,7 @@ def image_workflow(ckpt, prompt, negative=NEGATIVE, width=1024, height=1024, see
             "denoise": hires_denoise, "model": model_ref, "positive": ["2", 0], "negative": ["3", 0],
             "latent_image": ["10", 0]}}
         final_latent = ["11", 0]
-    wf["6"] = {"class_type": "VAEDecode", "inputs": {"samples": final_latent, "vae": ["1", 2]}}
+    wf["6"] = {"class_type": "VAEDecode", "inputs": {"samples": final_latent, "vae": vae_ref}}
     wf["7"] = {"class_type": "SaveImage", "inputs": {"images": ["6", 0], "filename_prefix": prefix}}
     return wf
 
@@ -677,6 +683,33 @@ def safetensors_complete(path):
 
 def checkpoint_file(name):
     return ROOT / "ComfyUI" / "models" / "checkpoints" / name
+
+
+def find_vae(fragment=""):
+    """Find a dedicated VAE file (e.g. vae-ft-mse) that fixes washed-out colours, or None."""
+    d = ROOT / "ComfyUI" / "models" / "vae"
+    if not d.exists():
+        return None
+    files = sorted(list(d.glob("*.safetensors")) + list(d.glob("*.pt")) + list(d.glob("*.ckpt")))
+    if not files:
+        return None
+    if fragment:
+        for f in files:
+            if fragment.lower() in f.name.lower():
+                return f.name
+    # prefer an ft-mse / sd vae over a video vae (wan)
+    pref = [f for f in files if "wan" not in f.name.lower()]
+    return (pref or files)[0].name
+
+
+def find_embedding(fragment):
+    d = ROOT / "ComfyUI" / "models" / "embeddings"
+    if not d.exists():
+        return None
+    for f in sorted(list(d.glob("*.safetensors")) + list(d.glob("*.pt"))):
+        if fragment.lower() in f.name.lower():
+            return f.stem
+    return None
 
 
 def find_lora(fragment):

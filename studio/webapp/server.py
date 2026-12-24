@@ -160,6 +160,8 @@ def do_image(body, progress):
     # prefer SD 1.5 for reliability on low VRAM; otherwise the first good one
     ckpt = next((c0 for c0 in good if "v1-5" in c0.lower() or "sd15" in c0.lower()), good[0])
     w, h = c.image_size(ckpt, aspect)
+    img_vae = c.find_vae()  # use a dedicated VAE if installed (better colours)
+    easyneg = c.find_embedding("EasyNegative") or c.find_embedding("badhand") or c.find_embedding("bad-hands")
     if mode == "fast":
         lcm = c.find_lora("lcm")
         if lcm:
@@ -210,10 +212,12 @@ def do_image(body, progress):
             progress(f"Making picture {n} of {total}" + (f" (from {label})" if label else "") + "...")
             this_seed = (seed + i) if seed is not None else None
             neg = c.NEGATIVE + ((", " + body["negative"]) if body.get("negative") else "")
+            if easyneg:
+                neg = f"embedding:{easyneg}, " + neg
             wf = c.image_workflow(ckpt, prompt, negative=neg, width=w, height=h, steps=steps,
                                   seed=this_seed, input_image=ref_name, denoise=(ref_denoise if ref_name else 1.0),
                                   sampler=img_sampler, scheduler=img_sched, cfg=img_cfg,
-                                  lora=img_lora, hires=img_hires)
+                                  lora=img_lora, hires=img_hires, vae=img_vae)
             for f in comfy.run(wf, d):
                 u = _serve_path(f)
                 if u:
