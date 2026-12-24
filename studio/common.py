@@ -540,7 +540,7 @@ def _encode_frames(files, out_mp4, fw, fh, fps=None, sharpen=True):
 
 def make_continuous_video(shots, out_mp4, quality="1080p", aspect="wide", start_image=None,
                           seed=None, work_dir=None, max_seconds=None, steps=24, smooth=False,
-                          sharpen=True, cfg=5.0, negative=VIDEO_NEGATIVE, crossfade=0.3):
+                          sharpen=True, cfg=5.0, negative=VIDEO_NEGATIVE, crossfade=0.3, deflicker=True):
     """Make one smooth video from a list of shot prompts (~5 s each).
     Every part starts from the last frame of the part before, so the action flows on.
     start_image: optional picture file to begin from. Returns the mp4 path."""
@@ -602,6 +602,8 @@ def make_continuous_video(shots, out_mp4, quality="1080p", aspect="wide", start_
         ai_upscale_files(sorted(frames_dir.glob("f*.png")), up_dir, fw, fh, comfy)
         frames_dir = up_dir
     vf = f"scale={fw}:{fh}:flags=lanczos:force_original_aspect_ratio=increase,crop={fw}:{fh}"
+    if deflicker:
+        vf += ",deflicker=mode=pm:size=10"   # evens out brightness flicker between frames/parts
     out_fps = VIDEO_FPS
     if smooth:
         out_fps = 48
@@ -617,14 +619,14 @@ def make_continuous_video(shots, out_mp4, quality="1080p", aspect="wide", start_
     # jump hard from one chunk to the next. Falls back to the hard-cut version if it fails.
     if crossfade and crossfade > 0 and len(saved_parts) > 1 and quality != "1080p-ai":
         try:
-            _xfade_concat(saved_parts, out_mp4, dur=crossfade, smooth=smooth)
+            _xfade_concat(saved_parts, out_mp4, dur=crossfade, smooth=smooth, deflicker=deflicker)
             print(f"  [OK] crossfaded {len(saved_parts)} parts for smooth transitions")
         except Exception as e:
             print("  [!] crossfade skipped (kept hard-cut version): " + str(e)[:90])
     return Path(out_mp4)
 
 
-def _xfade_concat(clips, out_mp4, dur=0.3, smooth=False):
+def _xfade_concat(clips, out_mp4, dur=0.3, smooth=False, deflicker=True):
     """Join clips with a short crossfade at each seam (smooth transitions between parts)."""
     clips = [Path(c) for c in clips if Path(c).exists()]
     if not clips:
@@ -646,8 +648,13 @@ def _xfade_concat(clips, out_mp4, dur=0.3, smooth=False):
         last = out_label
         total = total + durs[i] - dur
     mapl = "[vout]"
+    post = ""
+    if deflicker:
+        post += "deflicker=mode=pm:size=10,"
     if smooth:
-        filt += "[vout]minterpolate=fps=48:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1[vfin];"
+        post += "minterpolate=fps=48:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,"
+    if post:
+        filt += f"[vout]{post.rstrip(',')}[vfin];"
         mapl = "[vfin]"
     filt = filt.rstrip(";")
     ffmpeg(inputs + ["-filter_complex", filt, "-map", mapl,
