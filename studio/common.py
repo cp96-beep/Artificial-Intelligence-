@@ -534,7 +534,7 @@ def _encode_frames(files, out_mp4, fw, fh, fps=None, sharpen=True):
 
 def make_continuous_video(shots, out_mp4, quality="1080p", aspect="wide", start_image=None,
                           seed=None, work_dir=None, max_seconds=None, steps=24, smooth=False,
-                          sharpen=True, cfg=5.0, negative=VIDEO_NEGATIVE):
+                          sharpen=True, cfg=5.0, negative=VIDEO_NEGATIVE, crossfade=0.3):
     """Make one smooth video from a list of shot prompts (~5 s each).
     Every part starts from the last frame of the part before, so the action flows on.
     start_image: optional picture file to begin from. Returns the mp4 path."""
@@ -607,6 +607,45 @@ def make_continuous_video(shots, out_mp4, quality="1080p", aspect="wide", start_
     if max_seconds:
         args += ["-t", f"{max_seconds:.2f}"]
     ffmpeg(args + [out_mp4])
+    # Smooth the seams between parts: crossfade the saved part clips so the video does not
+    # jump hard from one chunk to the next. Falls back to the hard-cut version if it fails.
+    if crossfade and crossfade > 0 and len(saved_parts) > 1 and quality != "1080p-ai":
+        try:
+            _xfade_concat(saved_parts, out_mp4, dur=crossfade, smooth=smooth)
+            print(f"  [OK] crossfaded {len(saved_parts)} parts for smooth transitions")
+        except Exception as e:
+            print("  [!] crossfade skipped (kept hard-cut version): " + str(e)[:90])
+    return Path(out_mp4)
+
+
+def _xfade_concat(clips, out_mp4, dur=0.3, smooth=False):
+    """Join clips with a short crossfade at each seam (smooth transitions between parts)."""
+    clips = [Path(c) for c in clips if Path(c).exists()]
+    if not clips:
+        raise RuntimeError("no clips to join")
+    if len(clips) == 1:
+        shutil.copy(clips[0], out_mp4)
+        return Path(out_mp4)
+    durs = [media_duration(c) for c in clips]
+    inputs = []
+    for c in clips:
+        inputs += ["-i", str(c)]
+    filt = ""
+    last = "[0:v]"
+    total = durs[0]
+    for i in range(1, len(clips)):
+        off = max(0.0, total - dur)
+        out_label = "[vout]" if i == len(clips) - 1 else f"[x{i}]"
+        filt += f"{last}[{i}:v]xfade=transition=fade:duration={dur}:offset={off:.3f}{out_label};"
+        last = out_label
+        total = total + durs[i] - dur
+    mapl = "[vout]"
+    if smooth:
+        filt += "[vout]minterpolate=fps=48:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1[vfin];"
+        mapl = "[vfin]"
+    filt = filt.rstrip(";")
+    ffmpeg(inputs + ["-filter_complex", filt, "-map", mapl,
+                     "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", out_mp4])
     return Path(out_mp4)
 
 
