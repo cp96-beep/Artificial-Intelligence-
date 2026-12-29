@@ -922,7 +922,18 @@ async function appScheduler(){
       `<input id="scw" placeholder="When (e.g. 2026-12-31 14:00)" style="width:100%;margin-top:8px">`+
       `<input id="sce" placeholder="Email (optional)" style="width:100%;margin-top:8px">`+
       `<div style="margin-top:8px"><button class="small" id="scadd">Add booking</button> <span id="scmsg" class="muted"></span></div></div>`+
-      `<b>Bookings (${bk.length})</b><div id="sclist" style="margin-top:8px"></div>`;
+      `<div style="display:flex;align-items:center;gap:10px"><b>Bookings (${bk.length})</b>`+
+      (bk.length?`<button class="ghost small" id="scics">Export to calendar (.ics)</button>`:"")+
+      `</div><div id="sclist" style="margin-top:8px"></div>`;
+    const ics = $("#scics");
+    if (ics) ics.onclick = async () => {
+      const r = await mod({action:"scheduler.ics"});
+      if (r.error || !r.ics) return;
+      const blob = new Blob([r.ics], {type:"text/calendar"});
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = "bookings.ics"; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    };
     $("#scadd").onclick = async () => {
       const r = await mod({action:"scheduler.book",name:$("#scn").value,when:$("#scw").value,email:$("#sce").value});
       $("#scmsg").textContent = r.error ? ("⚠ "+r.error) : "Added ✓"; if(!r.error) draw(); };

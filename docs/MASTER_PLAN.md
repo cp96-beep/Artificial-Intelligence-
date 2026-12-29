@@ -308,3 +308,13 @@ Setup wizard (drive choice, hardware-based models, helper downloads); chat and f
 
 ## 5. Definition of done (every feature)
 Works in Basic and Full where relevant · has presets · has a clear error message for every failure · is covered by an automated test · works in Guest Mode only if allowed · passes the privacy scan · is documented in TIPS.md.
+
+---
+
+## Build log — 2026-12-29 (unattended session)
+- **[done] Apps suite, 5 working modules:** Workspace (notes/pages), Projects (task board), Scheduler (local bookings + .ics export), Support Desk (articles + offline Q&A bot), SEO Lab (on-page audit + keyword ideas). All local, permission-gated; see docs/APPS_SUITE.md. Backend `studio/module_apps.py`, endpoint `/api/mod`, UI mini-apps in the Apps tab, tests in tests/test_module_apps.py.
+- **[done] VRAM mode selector** in Settings (Normal / Low 6-8 GB / Very low ≤6 GB / CPU) → sets ComfyUI flags, restarts engine on next job. Low-VRAM still auto-detected at install.
+- **[done] Terminal/launcher fixes:** job workers spawn with CREATE_NO_WINDOW (no stray consoles); hidden VBS launcher (no console ever, resolves Python at click time); ROOT derives from code location so the app finds Z:\LocalAI regardless of launcher; VBS shows a clear message if install is incomplete.
+- **[done] Video correctness:** deflicker on final + crossfaded output (brightness flicker + part drift); earlier crossfade seams, dedicated VAE, stronger negatives, EasyNegative.
+- **[done] Release fix:** CI now publishes the auto-build as the "Latest" release so downloads aren't stale.
+- **[staged for laptop]** Screen Recorder, Voice Typing (need hardware); GPU features (RIFE, ControlNet, IP-Adapter, face-restore) in docs/IMAGE_VIDEO_IDEAS.md install plan.

@@ -92,6 +92,44 @@ def delete_item(mod, collection, item_id):
 
 
 # ---------------------------------------------------------------- scheduler
+def _ics_esc(s):
+    return (str(s or "").replace("\\", "\\\\").replace(";", "\\;")
+            .replace(",", "\\,").replace("\n", "\\n"))
+
+
+def _ics_dt(when):
+    """Parse 'YYYY-MM-DD HH:MM' (or with 'T'/seconds) into a floating local
+    iCalendar timestamp 'YYYYMMDDTHHMMSS'. Returns '' if it can't be parsed."""
+    m = re.search(r"(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?", str(when or ""))
+    if not m:
+        return ""
+    y, mo, d, h, mi, se = m.groups()
+    return f"{y}{mo}{d}T{h}{mi}{se or '00'}"
+
+
+def scheduler_ics(body):
+    """Build a calendar file (.ics) from the local bookings so they can be
+    imported into any calendar app. Fully offline - just formats stored data."""
+    bookings = _load("scheduler", "bookings")
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0",
+             "PRODID:-//Local AI Studio//Scheduler//EN", "CALSCALE:GREGORIAN"]
+    for b in bookings:
+        lines.append("BEGIN:VEVENT")
+        lines.append(f"UID:{b.get('id', _nid())}@localai")
+        lines.append("SUMMARY:" + _ics_esc("Booking: " + b.get("name", "")))
+        dt = _ics_dt(b.get("when", ""))
+        if dt:
+            lines.append("DTSTART:" + dt)
+        extra = b.get("note", "")
+        if b.get("email"):
+            extra = (extra + " | " if extra else "") + b["email"]
+        if extra:
+            lines.append("DESCRIPTION:" + _ics_esc(extra))
+        lines.append("END:VEVENT")
+    lines.append("END:VCALENDAR")
+    return {"ics": "\r\n".join(lines), "count": len(bookings)}
+
+
 def scheduler_book(body):
     """Record a booking locally. Publishing a page online is a separate,
     permission-gated step - this only writes to the local bookings file."""
@@ -242,6 +280,7 @@ def seo_keywords(body):
 # ---------------------------------------------------------------- dispatcher
 _SPECIAL = {
     "scheduler.book": scheduler_book,
+    "scheduler.ics": scheduler_ics,
     "support.ask": support_ask,
     "seo.audit": seo_audit,
     "seo.keywords": seo_keywords,

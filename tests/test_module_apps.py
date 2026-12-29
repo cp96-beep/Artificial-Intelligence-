@@ -49,6 +49,10 @@ ok(r.get("id") and r["status"] == "booked", "scheduler: booking recorded")
 r = m.handle({"action": "scheduler.book", "name": "", "when": ""})
 ok("error" in r, "scheduler: rejects empty booking")
 
+r = m.handle({"action": "scheduler.ics"})
+ok(r["ics"].startswith("BEGIN:VCALENDAR") and "DTSTART:20261230T100000" in r["ics"] and "BEGIN:VEVENT" in r["ics"],
+   "scheduler: .ics export has event with parsed time")
+
 # ---- support bot (no model running -> article fallback) ----
 m.handle({"module": "support_desk", "action": "save", "collection": "articles",
           "item": {"title": "Refund policy", "body": "You can get a refund within 30 days of purchase."}})
