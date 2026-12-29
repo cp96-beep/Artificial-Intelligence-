@@ -53,4 +53,19 @@ _wf = c.wan22_workflow("u", "cl", "v", "a fox", steps=30)
 assert _wf["7"]["inputs"]["shift"] == 8.0 and _wf["8"]["inputs"]["sampler_name"] == "uni_pc"
 _wf2 = c.wan22_workflow("u", "cl", "v", "a fox", steps=8, shift=5.0, sampler="euler", scheduler="beta")
 assert _wf2["7"]["inputs"]["shift"] == 5.0 and _wf2["8"]["inputs"]["scheduler"] == "beta"
+
+# movie composition: transitions, title card, full assembly (ffmpeg only, no GPU)
+import movie as _mv, subprocess as _sp
+_ff = c.ffmpeg_exe()
+_s1, _s2 = c.ROOT / "s1.mp4", c.ROOT / "s2.mp4"
+for _p, _col in ((_s1, "red"), (_s2, "blue")):
+    _sp.run([_ff, "-y", "-f", "lavfi", "-i", f"color=c={_col}:s=256x144:d=2:r=24", "-pix_fmt", "yuv420p", str(_p)],
+            capture_output=True)
+_mv.join_scenes([_s1, _s2], c.ROOT / "joined.mp4", transition="wipe left", dur=0.4)
+assert (c.ROOT / "joined.mp4").stat().st_size > 1000
+_mv.make_title_card(c.ROOT / "title.mp4", "Test", "sub", 1.0, 256, 144, 24)
+assert abs(c.media_duration(c.ROOT / "title.mp4") - 1.0) < 0.3
+_mv.assemble_movie([_s1, _s2], c.ROOT / "movie.mp4", transition="crossfade",
+                   title="T", end_text="End", work_dir=c.ROOT / "_mv")
+assert (c.ROOT / "movie.mp4").stat().st_size > 1000
 print("SMOKE TEST PASSED")

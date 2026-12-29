@@ -998,3 +998,50 @@ async function appSeo(){
     if(r.error){ $("#sekout").textContent = "⚠ "+r.error; return; }
     $("#sekout").innerHTML = r.ideas.map(k => `<span class="pill" style="margin:3px;display:inline-block">${esc(k)}</span>`).join(""); };
 }
+/* ---- Movie Maker ---- */
+function mvAddScene(prefill){
+  const wrap = $("#mvscenes"); if (!wrap) return;
+  const row = document.createElement("div");
+  row.className = "panel mvscene"; row.style = "padding:10px;margin-bottom:8px";
+  row.innerHTML =
+    `<div style="display:flex;gap:8px;align-items:flex-start">`+
+    `<textarea class="mvprompt" rows="2" placeholder="Describe this scene, e.g. a lighthouse at dawn, waves crashing, slow camera push" style="flex:1"></textarea>`+
+    `<button class="ghost small mvdel" title="Remove scene">✕</button></div>`+
+    `<div class="row" style="margin-top:6px">`+
+    `<label>Length <select class="mvsecs"><option value="5">5s</option><option value="10">10s</option><option value="15">15s</option></select></label>`+
+    `<label>Caption (optional) <input class="mvcap" type="text" placeholder="on-screen text for this scene" style="width:220px"></label>`+
+    `</div>`;
+  wrap.appendChild(row);
+  row.querySelector(".mvdel").onclick = () => { row.remove(); if(!wrap.children.length) mvAddScene(); };
+  if (prefill && prefill.prompt) row.querySelector(".mvprompt").value = prefill.prompt;
+}
+(function(){
+  const wrap = $("#mvscenes");
+  if (wrap && !wrap.children.length){ mvAddScene(); mvAddScene(); }
+  if ($("#mvaddscene")) $("#mvaddscene").onclick = () => mvAddScene();
+  if ($("#mvgo")) $("#mvgo").onclick = () => {
+    const scenes = [...document.querySelectorAll(".mvscene")].map(r => ({
+      prompt: r.querySelector(".mvprompt").value.trim(),
+      seconds: parseInt(r.querySelector(".mvsecs").value, 10),
+      caption: r.querySelector(".mvcap").value.trim()
+    })).filter(s => s.prompt);
+    if (!scenes.length){ $("#mvprogress").textContent = "Add at least one scene with a description."; return; }
+    $("#mvgo").disabled = true; $("#mvresult").innerHTML = "";
+    runJob("/api/movie", {
+      scenes, transition:$("#mvtransition").value, quality:$("#mvqual").value, aspect:$("#mvaspect").value,
+      level:$("#mvlevel").value, motion:$("#mvmotion").value,
+      title:$("#mvtitle").value.trim(), subtitle:$("#mvsubtitle").value.trim(), end_text:$("#mvend").value.trim()
+    }, $("#mvprogress"),
+      r => {
+        if (!r || !r.video) return;
+        let html = `<video src="${r.video}" controls style="margin-top:14px;max-width:100%;border-radius:12px;border:1px solid var(--line)"></video>`;
+        if (r.scenes && r.scenes.length){
+          html += `<div class="muted" style="font-size:12.5px;margin-top:8px">Scenes saved on their own:</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">`;
+          r.scenes.forEach((u,i) => { html += `<a href="${u}" target="_blank" class="chip" style="text-decoration:none">Scene ${i+1}</a>`; });
+          html += `</div>`;
+        }
+        $("#mvresult").innerHTML = html;
+      },
+      () => { $("#mvgo").disabled = false; });
+  };
+})();

@@ -17,6 +17,7 @@
       <button class="nav" data-tab="image">🖼️ Image Studio</button>
       <button class="nav" data-tab="gallery">🗂️ Gallery</button>
       <button class="nav" data-tab="video">🎬 Video Studio</button>
+      <button class="nav" data-tab="movie">🎞️ Movie Maker</button>
       <button class="nav" data-tab="voice">🎙️ Voice Studio</button>
       <button class="nav" data-tab="story">📖 Stories</button>
       <button class="nav" data-tab="music">🎵 Music</button>
@@ -194,6 +195,54 @@
         <div class="progress" id="xtprogress"></div>
         <div id="xtresult"></div>
       </div>
+    </section>
+
+    <!-- MOVIE MAKER -->
+    <section class="tab" id="tab-movie">
+      <header class="bar"><h1>Movie Maker</h1><span class="pill">scenes · transitions · titles</span></header>
+      <p class="muted">Build a short film from several scenes. Each scene is generated, then joined with the transition you pick, with optional title and end cards. All local.</p>
+      <div class="panel">
+        <label>Movie title (optional)</label>
+        <input id="mvtitle" type="text" placeholder="The Lighthouse">
+        <div style="height:8px"></div>
+        <label>Subtitle (optional)</label>
+        <input id="mvsubtitle" type="text" placeholder="a short film">
+        <div style="height:8px"></div>
+        <label>End card text (optional)</label>
+        <input id="mvend" type="text" placeholder="The End">
+      </div>
+      <div class="panel" style="margin-top:14px">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <h3 style="margin:0">Scenes</h3>
+          <button class="ghost small" id="mvaddscene">+ Add scene</button>
+        </div>
+        <div id="mvscenes" style="margin-top:10px"></div>
+      </div>
+      <div class="panel" style="margin-top:14px">
+        <div class="row">
+          <label>Transition <select id="mvtransition">
+            <option value="crossfade" selected>Crossfade</option>
+            <option value="cut">Hard cut</option>
+            <option value="dissolve">Dissolve</option>
+            <option value="fade through black">Fade through black</option>
+            <option value="fade through white">Fade through white</option>
+            <option value="wipe left">Wipe left</option>
+            <option value="wipe right">Wipe right</option>
+            <option value="slide left">Slide left</option>
+            <option value="slide up">Slide up</option>
+            <option value="circle open">Circle open</option>
+            <option value="radial">Radial</option>
+          </select></label>
+          <label>Quality <select id="mvqual"><option value="480p">480p (lightest)</option><option value="720p" selected>720p</option><option value="1080p">1080p (upscaled)</option></select></label>
+          <label>Shape <select id="mvaspect"><option value="wide">Wide 16:9</option><option value="tall">Tall 9:16</option></select></label>
+          <label>Accuracy <select id="mvlevel"><option value="fast">Fast</option><option value="standard" selected>Balanced</option><option value="best">Accurate (slow)</option></select></label>
+          <label>Motion <select id="mvmotion"><option value="subtle">Subtle</option><option value="normal" selected>Normal</option><option value="strong">Strong</option></select></label>
+          <button id="mvgo">Make the movie</button>
+        </div>
+        <p class="muted" style="font-size:12px;margin-top:6px">Each scene takes several minutes on a 6 GB card. Keep the laptop awake. Scenes are saved individually too.</p>
+      </div>
+      <div class="progress" id="mvprogress"></div>
+      <div id="mvresult"></div>
     </section>
 
     <!-- VOICE -->

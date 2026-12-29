@@ -25,6 +25,7 @@ sys.path.insert(0, str(STUDIO))
 import common as c
 import modules_fw          # noqa: E402
 import module_apps         # noqa: E402
+import movie as mv          # noqa: E402
 import providers            # noqa: E402
 
 STATIC = HERE / "static"
@@ -587,6 +588,51 @@ def do_narrate(body, progress):
 
 STORY_WRITER = ("You are a skilled creative writer. Write vivid, original stories with a strong opening, "
                 "clear structure, natural dialogue and a satisfying ending. Put a title on the first line.")
+
+
+def do_movie(body, progress):
+    """Short movie: generate each scene, then assemble with transitions + title/end
+    graphics. Scenes = [{prompt, seconds, caption?}, ...]."""
+    scenes = [s for s in (body.get("scenes") or []) if (s.get("prompt") or "").strip()]
+    if not scenes:
+        raise RuntimeError("Add at least one scene (a short description).")
+    if len(scenes) > 12:
+        raise RuntimeError("Up to 12 scenes at a time.")
+    quality = body.get("quality", "720p")
+    aspect = body.get("aspect", "wide")
+    level = body.get("level", "standard")
+    preset = c.video_preset({"fast": "fast", "standard": "balanced", "best": "accurate"}.get(level, "balanced"))
+    steps = int(body.get("steps") or preset["steps"])
+    cfg = {"subtle": 4.0, "normal": 5.0, "strong": 6.0}.get(body.get("motion", "normal"), preset["cfg"])
+    transition = body.get("transition", "crossfade")
+    import math
+    d = c.new_output_dir("movies", scenes[0].get("prompt", "movie"))
+    scene_clips = []
+    for idx, sc in enumerate(scenes, 1):
+        prompt = sc["prompt"].strip()
+        secs = max(2, int(sc.get("seconds", 5)))
+        progress(f"Scene {idx}/{len(scenes)}: generating ~{secs}s (this is the slow part)...")
+        parts = max(1, math.ceil(secs / 5))
+        shots = [prompt] + [f"{prompt}. The motion continues smoothly from the previous moment."
+                            for _ in range(parts - 1)]
+        sp = d / f"scene{idx:02}.mp4"
+        c.make_continuous_video(shots, sp, quality, aspect, steps=steps, cfg=cfg,
+                                negative=c.VIDEO_NEGATIVE, work_dir=d / f"scene{idx:02}_parts")
+        if sc.get("caption"):
+            cap = d / f"scene{idx:02}_cap.mp4"
+            try:
+                mv.overlay_text(sp, cap, sc["caption"], where="bottom")
+                sp = cap
+            except Exception:
+                pass
+        scene_clips.append(sp)
+    progress("Assembling the movie (transitions, titles)...")
+    out = d / "movie.mp4"
+    mv.assemble_movie(scene_clips, out, transition=transition,
+                      title=(body.get("title") or None), subtitle=(body.get("subtitle") or None),
+                      end_text=(body.get("end_text") or None), work_dir=d / "_assemble")
+    return {"video": _serve_path(out), "folder": str(d),
+            "scenes": [_serve_path(s) for s in scene_clips]}
 
 
 def do_story(body, progress):
@@ -1171,6 +1217,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"job": run_bg(lambda prog: do_video(body, prog))})
             if path == "/api/video-extend":
                 return self._send(200, {"job": run_bg(lambda prog: do_video_extend(body, prog))})
+            if path == "/api/movie":
+                return self._send(200, {"job": run_bg(lambda prog: do_movie(body, prog))})
             if path == "/api/settings":
                 return self._send(200, do_set_settings(body))
             if path == "/api/upscale":
