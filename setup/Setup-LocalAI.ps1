@@ -384,16 +384,22 @@ else {
         '"%~dp0venv\Scripts\python.exe" "%~dp0studio\studio.py" %*', 'pause')
     Write-Bat 'Chat with AI.bat' @('@echo off', 'title Local AI Chat', 'set "LOCALAI_HOME=%~dp0."',
         '"%~dp0venv\Scripts\python.exe" "%~dp0studio\studio.py" chat', 'pause')
-    # Desktop app (window, no terminal): pythonw runs the local server + opens the app window
-    $pyw = Join-Path $Root 'venv\Scripts\pythonw.exe'
+    # Desktop app (window, NO terminal): a tiny .vbs launches the local server fully hidden.
+    # Run mode 0 hides the window even if it must fall back to python.exe, so a black
+    # console can never appear - and it resolves the Python path at click time, not setup time.
     $appIcon = Join-Path $Root 'studio\webapp\app.ico'
-    if (Test-Path $pyw) {
-        Make-Shortcut 'Local AI Studio' $pyw $Root ('"' + (Join-Path $Root 'studio\webapp\server.py') + '"') $appIcon
-        Write-Bat 'Local AI Studio (window).bat' @('@echo off', 'set "LOCALAI_HOME=%~dp0."',
-            'start "" "%~dp0venv\Scripts\pythonw.exe" "%~dp0studio\webapp\server.py"')
-    } else {
-        Make-Shortcut 'Local AI Studio' (Join-Path $Root 'Local AI Studio.bat') $Root
-    }
+    $vbs = @'
+' Local AI Studio - launches the app window with no console, ever.
+Set fso = CreateObject("Scripting.FileSystemObject")
+root = fso.GetParentFolderName(WScript.ScriptFullName) & "\"
+Set sh = CreateObject("WScript.Shell")
+sh.CurrentDirectory = root
+exe = root & "venv\Scripts\pythonw.exe"
+If Not fso.FileExists(exe) Then exe = root & "venv\Scripts\python.exe"
+sh.Run """" & exe & """ """ & root & "studio\webapp\server.py""", 0, False
+'@
+    Set-Content -Path (Join-Path $Root 'Local AI Studio.vbs') -Value $vbs -Encoding ASCII
+    Make-Shortcut 'Local AI Studio' (Join-Path $Root 'Local AI Studio.vbs') $Root '' $appIcon
     Make-Shortcut 'Local AI Studio (menu)' (Join-Path $Root 'Local AI Studio.bat') $Root
     Make-Shortcut 'Chat with Local AI' (Join-Path $Root 'Chat with AI.bat') $Root
 }

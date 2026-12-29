@@ -919,7 +919,10 @@ def run_worker(venv, script, args):
     job = ROOT / "outputs" / "_job.json"
     job.parent.mkdir(parents=True, exist_ok=True)
     job.write_text(json.dumps(args), encoding="utf-8")
-    proc = subprocess.Popen([str(py), str(STUDIO_DIR / "workers" / script), str(job)], env=os.environ.copy())
+    kwargs = {"env": os.environ.copy()}
+    if sys.platform.startswith("win"):
+        kwargs["creationflags"] = 0x08000000  # CREATE_NO_WINDOW - no stray black console per job
+    proc = subprocess.Popen([str(py), str(STUDIO_DIR / "workers" / script), str(job)], **kwargs)
     WORKER_PROCS.append(proc)
     try:
         proc.wait()
