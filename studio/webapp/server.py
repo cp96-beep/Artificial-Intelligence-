@@ -497,7 +497,9 @@ def do_get_settings():
     return {"chat_model": s.get("chat_model"), "engine": s.get("engine", "ollama"),
             "voice": s.get("voice"), "voice_speed": s.get("voice_speed", 1.0), "models": models,
             "voices": do_voices()["voices"],
-            "crypto_wallet": s.get("crypto_wallet", ""), "crypto_enabled": bool(s.get("crypto_enabled"))}
+            "crypto_wallet": s.get("crypto_wallet", ""), "crypto_enabled": bool(s.get("crypto_enabled")),
+            "vram_mode": c.vram_mode_of(s.get("comfy_flags", "")),
+            "vram_modes": [{"id": m, "label": lbl} for m, lbl, _f in c.VRAM_MODES]}
 
 
 def do_set_settings(body):
@@ -513,6 +515,12 @@ def do_set_settings(body):
         c.save_setting("crypto_wallet", w)
     if "crypto_enabled" in body:
         c.save_setting("crypto_enabled", bool(body["crypto_enabled"]))
+    if body.get("vram_mode"):
+        c.save_setting("comfy_flags", c.vram_flags_for(body["vram_mode"]))
+        try:
+            c.stop_comfy()  # restart with the new flags on the next image/video job
+        except Exception:
+            pass
     if body.get("engine"):
         name = body["engine"]
         if name not in providers.ENGINES:

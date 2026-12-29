@@ -28,6 +28,34 @@ DEFAULTS = {
 
 STUDIO_DIR = Path(__file__).resolve().parent
 
+# VRAM modes for the image/video engine (ComfyUI). The flag strings are real,
+# conservative ComfyUI options; "low" is exactly what setup picks for a 6-8 GB
+# card. The selector lets the owner retune on their laptop without editing files.
+VRAM_MODES = [
+    ("normal",  "Normal (12 GB+ GPU)",                       ""),
+    ("low",     "Low VRAM (6-8 GB) - recommended for 6 GB",  "--lowvram"),
+    ("verylow", "Very low (<=6 GB, slower, most stable)",     "--lowvram --reserve-vram 1.0"),
+    ("cpu",     "CPU only (no NVIDIA GPU)",                   "--cpu"),
+]
+
+
+def vram_flags_for(mode):
+    for mid, _lbl, flags in VRAM_MODES:
+        if mid == mode:
+            return flags
+    raise ValueError(f"Unknown VRAM mode: {mode}")
+
+
+def vram_mode_of(flags):
+    f = flags or ""
+    if "--cpu" in f:
+        return "cpu"
+    if "--reserve-vram" in f:
+        return "verylow"
+    if "--lowvram" in f or "--novram" in f:
+        return "low"
+    return "normal"
+
 NEGATIVE = ("worst quality, low quality, lowres, blurry, jpeg artifacts, deformed, disfigured, "
             "bad anatomy, bad proportions, extra limbs, missing limbs, extra fingers, missing fingers, "
             "fused fingers, mutated hands, poorly drawn hands, malformed hands, poorly drawn face, "

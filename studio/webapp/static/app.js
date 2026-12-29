@@ -159,6 +159,16 @@ async function loadSettings(){
   // also fill the voice dropdown in Voice Studio
   const tv = $("#ttsvoice"); tv.innerHTML = '<option value="">Default</option>';
   (s.voices||[]).forEach(v => { const o=document.createElement("option"); o.value=v.id; o.textContent=v.name; tv.appendChild(o); });
+  const vr = $("#setvram");
+  if (vr) {
+    vr.innerHTML = "";
+    (s.vram_modes||[]).forEach(m => { const o=document.createElement("option"); o.value=m.id; o.textContent=m.label; if(m.id===s.vram_mode)o.selected=true; vr.appendChild(o); });
+    vr.onchange = async () => {
+      $("#setvrammsg").textContent = "Saving…";
+      const r = await api("/api/settings", {vram_mode: vr.value});
+      $("#setvrammsg").textContent = r.error ? ("⚠ "+r.error) : "Saved ✓ (applies to the next image/video)";
+    };
+  }
   loadEngines();
 }
 let _engines = [];
