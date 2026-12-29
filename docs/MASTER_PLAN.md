@@ -318,3 +318,14 @@ Works in Basic and Full where relevant · has presets · has a clear error messa
 - **[done] Video correctness:** deflicker on final + crossfaded output (brightness flicker + part drift); earlier crossfade seams, dedicated VAE, stronger negatives, EasyNegative.
 - **[done] Release fix:** CI now publishes the auto-build as the "Latest" release so downloads aren't stale.
 - **[staged for laptop]** Screen Recorder, Voice Typing (need hardware); GPU features (RIFE, ControlNet, IP-Adapter, face-restore) in docs/IMAGE_VIDEO_IDEAS.md install plan.
+
+## Build log — 2026-12-29 (cont.) video/movie layer
+- **[done] Movie Maker** (new tab + studio/movie.py): multi-scene short films with 12 real
+  transitions (crossfade, dissolve, wipes, slides, circle, radial, fade through black/white,
+  hard cut), title/intro/outro graphic cards, on-screen captions/lower-thirds, and
+  music/narration mixed underneath. Composition is ffmpeg+PIL, fully local, fully tested.
+- **[done] Video accuracy**: step presets (8/20/30), configurable sampler/scheduler + shift
+  dial, shift kept at the TI2V-5B default 8.0; fixed a double-fire Generate bug.
+- **[done] Continuation (Extend a clip)**: seam now normalized + deflickered (no brightness
+  jump between the original and the generated continuation).
+- **[staged]** 4-step Lightning LoRA for 5B (docs/VIDEO_TUNING.md), RIFE, ControlNet, IP-Adapter.

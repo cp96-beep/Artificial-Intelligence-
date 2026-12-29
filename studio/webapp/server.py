@@ -375,7 +375,7 @@ def do_video_extend(body, progress):
     aspect = body.get("aspect", "wide")
     seconds = max(5, min(30, int(body.get("seconds", 5))))
     steps = VID_STEPS.get(body.get("level", "standard"), 24)
-    cfg = {"subtle": 4.0, "normal": 5.0, "strong": 6.5}.get(body.get("motion", "normal"), 5.0)
+    cfg = {"subtle": 4.0, "normal": 5.0, "strong": 6.0}.get(body.get("motion", "normal"), 5.0)
     neg = c.VIDEO_NEGATIVE + ((", " + body["negative"]) if body.get("negative") else "")
     prompt = (body.get("prompt") or "the motion continues smoothly").strip()
     d = c.new_output_dir("videos", "extend " + prompt)
@@ -396,12 +396,11 @@ def do_video_extend(body, progress):
                                        max_seconds=seconds, work_dir=d / "ext_parts", steps=steps,
                                        cfg=cfg, negative=neg)
     progress("Joining the original and the continuation...")
-    fw, fh = c.FINAL_SIZES.get((quality, aspect), (1280, 720))
     out = d / "extended.mp4"
-    sc = f"scale={fw}:{fh}:flags=lanczos:force_original_aspect_ratio=increase,crop={fw}:{fh},setsar=1"
-    c.ffmpeg(["-i", src, "-i", new_clip, "-filter_complex",
-              f"[0:v]{sc}[a];[1:v]{sc}[b];[a][b]concat=n=2:v=1:a=0[v]",
-              "-map", "[v]", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", out])
+    # Hard cut (the continuation already starts from the original's last frame, so the
+    # motion flows on); join_scenes normalizes both clips and deflickers the seam so
+    # there is no brightness jump between the two independently-generated segments.
+    mv.join_scenes([src, new_clip], out, transition="cut")
     return {"video": _serve_path(out), "folder": str(d)}
 
 
