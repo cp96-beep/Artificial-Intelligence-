@@ -35,4 +35,14 @@ _good.write_bytes(_struct.pack("<Q", len(_hdr)) + _hdr + b"\x00" * 8)
 _bad.write_bytes(_struct.pack("<Q", len(_hdr)) + _hdr + b"\x00" * 4)   # truncated
 assert c.safetensors_complete(_good) is True
 assert c.safetensors_complete(_bad) is False
+
+# local module apps (Workspace/Projects/Scheduler/Support/SEO) - CRUD + special actions
+import module_apps as _ma
+_r = _ma.handle({"module": "workspace", "action": "save", "collection": "notes", "item": {"title": "t", "body": "b"}})
+assert _r["item"]["id"] and _ma.handle({"module": "workspace", "action": "list", "collection": "notes"})["items"]
+assert "error" in _ma.handle({"module": "nope", "action": "list", "collection": "x"})
+assert _ma.handle({"action": "scheduler.book", "name": "A", "when": "2026-12-31 10:00"}).get("id")
+assert 0 <= _ma.handle({"action": "seo.audit", "html": "<title>x</title><h1>x</h1><p>" + "w " * 400 + "</p>"})["score"] <= 100
+assert len(_ma.handle({"action": "seo.keywords", "seed": "x"})["ideas"]) > 5
+assert _ma.handle({"action": "support.ask", "question": "hi"})  # no articles -> graceful message
 print("SMOKE TEST PASSED")

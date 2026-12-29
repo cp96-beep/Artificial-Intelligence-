@@ -31,17 +31,17 @@ MODULES = [
     {"id": "voice_typing", "name": "Voice Typing", "covers": "hold-to-talk dictation into any app",
      "status": "planned", "note": "Needs a global hotkey + local Whisper on the laptop."},
     {"id": "workspace", "name": "Workspace", "covers": "pages, notes, databases",
-     "status": "planned", "note": ""},
+     "status": "ready", "note": "Notes & pages - working in the app."},
     {"id": "scheduler", "name": "Scheduler", "covers": "booking pages, availability",
-     "status": "planned", "note": "Booking page is local by default; publishing is opt-in."},
+     "status": "ready", "note": "Local bookings - working; publishing a public page is opt-in."},
     {"id": "screen_recorder", "name": "Screen Recorder", "covers": "screen/webcam capture + edit",
      "status": "planned", "note": "Screen capture is tested on the laptop."},
     {"id": "projects", "name": "Projects", "covers": "tasks, boards, timeline",
-     "status": "planned", "note": ""},
+     "status": "ready", "note": "Task board - working in the app."},
     {"id": "seo_lab", "name": "SEO Lab", "covers": "on-page audit, keyword ideas",
-     "status": "planned", "note": "Rank/competitor checks are opt-in and send only search words."},
+     "status": "ready", "note": "On-page audit & keyword ideas - working; live audit is opt-in."},
     {"id": "support_desk", "name": "Support Desk", "covers": "help centre + support bot",
-     "status": "planned", "note": ""},
+     "status": "ready", "note": "Help articles + offline Q&A bot - working in the app."},
 ]
 _MODULE_IDS = {m["id"] for m in MODULES}
 

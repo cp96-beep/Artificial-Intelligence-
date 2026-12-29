@@ -787,11 +787,15 @@ async function loadApps(){
       `<div class="modelrow" style="border:0;padding:0">`+
       `<span><b>${m.name}</b> <span class="muted">— ${m.covers}</span>`+
       `<div style="font-size:12.5px;color:${col}">● ${lbl}${m.note?(" · "+m.note):""}${m.backups?(" · "+m.backups+" backup(s)"):""}</div></span>`+
-      `<span style="display:flex;gap:6px"><button class="ghost small appbackup" data-id="${m.id}" style="flex:0 0 auto">Back up</button>`+
+      `<span style="display:flex;gap:6px">`+
+      (BUILDABLE_APPS[m.id]?`<button class="primary small appopen" data-id="${m.id}" style="flex:0 0 auto">Open</button>`:"")+
+      `<button class="ghost small appbackup" data-id="${m.id}" style="flex:0 0 auto">Back up</button>`+
       `<button class="ghost small apprestore" data-id="${m.id}" style="flex:0 0 auto"${m.backups?"":" disabled"}>Restore…</button></span>`+
       `</div></div>`;
   });
   $("#appslist").innerHTML = html;
+  $("#appview").style.display = "none"; $("#appslist").style.display = ""; $("#appsperms").style.display = "";
+  document.querySelectorAll(".appopen").forEach(b => b.addEventListener("click", () => openApp(b.dataset.id)));
   document.querySelectorAll(".appbackup").forEach(b => b.addEventListener("click", async () => {
     b.disabled = true; $("#appsprogress").textContent = "Backing up "+b.dataset.id+"…";
     const r = await api("/api/module-backup", {id:b.dataset.id});
@@ -818,3 +822,162 @@ async function loadPerms(){
   }));
 }
 document.querySelectorAll('.nav[data-tab="apps"]').forEach(b => b.addEventListener("click", loadApps));
+
+/* ---- local module mini-apps (Workspace / Projects / Scheduler / Support / SEO) ---- */
+const BUILDABLE_APPS = {workspace:1, projects:1, scheduler:1, support_desk:1, seo_lab:1};
+const mod = (b) => api("/api/mod", b);
+const esc = s => (s==null?"":String(s)).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function openApp(id){
+  $("#appslist").style.display = "none"; $("#appsperms").style.display = "none";
+  const v = $("#appview"); v.style.display = "";
+  v.innerHTML = `<button class="ghost small" id="appback">← All apps</button>`+
+    `<h2 id="apptitle" style="margin:8px 0 12px"></h2><div id="appbody"></div>`;
+  $("#appback").onclick = () => loadApps();
+  ({workspace:appWorkspace, projects:appProjects, scheduler:appScheduler,
+    support_desk:appSupport, seo_lab:appSeo}[id] || (()=>{}))();
+}
+
+async function appWorkspace(){
+  $("#apptitle").textContent = "Workspace — notes & pages";
+  const body = $("#appbody");
+  async function draw(){
+    const {items=[]} = await mod({module:"workspace",action:"list",collection:"notes"});
+    body.innerHTML =
+      `<button class="small" id="wsnew">+ New note</button><div id="wsedit" style="margin:12px 0"></div><div id="wslist"></div>`;
+    $("#wsnew").onclick = () => edit({});
+    $("#wslist").innerHTML = items.length ? items.map(n =>
+      `<div class="modelrow"><span><b>${esc(n.title||"(untitled)")}</b>`+
+      `<div class="muted" style="font-size:12px">${esc((n.body||"").slice(0,80))}</div></span>`+
+      `<span style="display:flex;gap:6px"><button class="ghost small wse" data-id="${n.id}">Edit</button>`+
+      `<button class="ghost small wsd" data-id="${n.id}">Delete</button></span></div>`).join("")
+      : `<p class="muted">No notes yet.</p>`;
+    document.querySelectorAll(".wse").forEach(b => b.onclick = () => edit(items.find(n=>n.id===b.dataset.id)));
+    document.querySelectorAll(".wsd").forEach(b => b.onclick = async () => {
+      await mod({module:"workspace",action:"delete",collection:"notes",id:b.dataset.id}); draw(); });
+  }
+  function edit(n){
+    $("#wsedit").innerHTML =
+      `<div class="panel" style="padding:12px"><input id="wst" placeholder="Title" value="${esc(n.title||"")}" style="width:100%;margin-bottom:8px">`+
+      `<textarea id="wsb" rows="6" placeholder="Write here…" style="width:100%">${esc(n.body||"")}</textarea>`+
+      `<div style="margin-top:8px"><button class="small" id="wssave">Save</button></div></div>`;
+    $("#wssave").onclick = async () => {
+      await mod({module:"workspace",action:"save",collection:"notes",
+                 item:{id:n.id,title:$("#wst").value,body:$("#wsb").value}}); draw(); };
+  }
+  draw();
+}
+
+async function appProjects(){
+  $("#apptitle").textContent = "Projects — task board";
+  const cols = [["todo","To do"],["doing","Doing"],["done","Done"]];
+  const body = $("#appbody");
+  async function draw(){
+    const {items=[]} = await mod({module:"projects",action:"list",collection:"cards"});
+    body.innerHTML =
+      `<div style="display:flex;gap:8px;margin-bottom:10px"><input id="pjnew" placeholder="New task…" style="flex:1">`+
+      `<button class="small" id="pjadd">Add</button></div>`+
+      `<div style="display:flex;gap:10px;flex-wrap:wrap">`+
+      cols.map(([id,lbl]) => `<div class="panel" style="flex:1;min-width:150px;padding:10px"><b>${lbl}</b>`+
+        `<div id="pj-${id}" style="margin-top:8px"></div></div>`).join("") + `</div>`;
+    $("#pjadd").onclick = async () => { const t=$("#pjnew").value.trim(); if(!t) return;
+      await mod({module:"projects",action:"save",collection:"cards",item:{title:t,column:"todo"}}); draw(); };
+    cols.forEach(([id],i) => {
+      const here = items.filter(c => (c.column||"todo")===id);
+      $("#pj-"+id).innerHTML = here.length ? here.map(c =>
+        `<div class="modelrow" style="padding:6px 0"><span>${esc(c.title)}</span><span style="display:flex;gap:4px">`+
+        (i>0?`<button class="ghost small pjm" data-id="${c.id}" data-col="${cols[i-1][0]}">←</button>`:"")+
+        (i<cols.length-1?`<button class="ghost small pjm" data-id="${c.id}" data-col="${cols[i+1][0]}">→</button>`:"")+
+        `<button class="ghost small pjd" data-id="${c.id}">✕</button></span></div>`).join("")
+        : `<span class="muted" style="font-size:12px">—</span>`;
+    });
+    document.querySelectorAll(".pjm").forEach(b => b.onclick = async () => {
+      const card = items.find(c=>c.id===b.dataset.id); card.column = b.dataset.col;
+      await mod({module:"projects",action:"save",collection:"cards",item:card}); draw(); });
+    document.querySelectorAll(".pjd").forEach(b => b.onclick = async () => {
+      await mod({module:"projects",action:"delete",collection:"cards",id:b.dataset.id}); draw(); });
+  }
+  draw();
+}
+
+async function appScheduler(){
+  $("#apptitle").textContent = "Scheduler — bookings (local)";
+  const body = $("#appbody");
+  async function draw(){
+    const {items:bk=[]} = await mod({module:"scheduler",action:"list",collection:"bookings"});
+    body.innerHTML =
+      `<p class="muted">Bookings are recorded on this PC. A public booking page stays off until you allow it in Permissions.</p>`+
+      `<div class="panel" style="padding:12px;margin-bottom:12px"><b>New booking</b>`+
+      `<input id="scn" placeholder="Person's name" style="width:100%;margin-top:8px">`+
+      `<input id="scw" placeholder="When (e.g. 2026-12-31 14:00)" style="width:100%;margin-top:8px">`+
+      `<input id="sce" placeholder="Email (optional)" style="width:100%;margin-top:8px">`+
+      `<div style="margin-top:8px"><button class="small" id="scadd">Add booking</button> <span id="scmsg" class="muted"></span></div></div>`+
+      `<b>Bookings (${bk.length})</b><div id="sclist" style="margin-top:8px"></div>`;
+    $("#scadd").onclick = async () => {
+      const r = await mod({action:"scheduler.book",name:$("#scn").value,when:$("#scw").value,email:$("#sce").value});
+      $("#scmsg").textContent = r.error ? ("⚠ "+r.error) : "Added ✓"; if(!r.error) draw(); };
+    $("#sclist").innerHTML = bk.length ? bk.map(b =>
+      `<div class="modelrow"><span><b>${esc(b.name)}</b> <span class="muted">${esc(b.when)}</span>`+
+      `${b.email?(" · "+esc(b.email)):""}</span><button class="ghost small scd" data-id="${b.id}">✕</button></div>`).join("")
+      : `<p class="muted">No bookings yet.</p>`;
+    document.querySelectorAll(".scd").forEach(x => x.onclick = async () => {
+      await mod({module:"scheduler",action:"delete",collection:"bookings",id:x.dataset.id}); draw(); });
+  }
+  draw();
+}
+
+async function appSupport(){
+  $("#apptitle").textContent = "Support Desk — help centre + bot";
+  const body = $("#appbody");
+  async function draw(){
+    const {items=[]} = await mod({module:"support_desk",action:"list",collection:"articles"});
+    body.innerHTML =
+      `<div class="panel" style="padding:12px;margin-bottom:12px"><b>Ask the bot</b> <span class="muted">(answers only from your articles, offline)</span>`+
+      `<input id="suq" placeholder="Ask a question…" style="width:100%;margin-top:8px">`+
+      `<div style="margin-top:8px"><button class="small" id="suask">Ask</button></div><div id="suans" style="margin-top:10px"></div></div>`+
+      `<div class="panel" style="padding:12px;margin-bottom:12px"><b>New article</b>`+
+      `<input id="sut" placeholder="Title (e.g. Refund policy)" style="width:100%;margin-top:8px">`+
+      `<textarea id="sub" rows="4" placeholder="Answer / article text…" style="width:100%;margin-top:8px"></textarea>`+
+      `<div style="margin-top:8px"><button class="small" id="suadd">Add article</button></div></div>`+
+      `<b>Articles (${items.length})</b><div id="sulist" style="margin-top:8px"></div>`;
+    $("#suask").onclick = async () => {
+      $("#suans").textContent = "Thinking…";
+      const r = await mod({action:"support.ask",question:$("#suq").value});
+      if(r.error){ $("#suans").textContent = "⚠ "+r.error; return; }
+      $("#suans").innerHTML = `<div class="panel" style="padding:10px"><div>${esc(r.answer)}</div>`+
+        (r.sources&&r.sources.length?`<div class="muted" style="font-size:12px;margin-top:6px">From: `+
+          `${r.sources.map(s=>esc(s.title)).join(", ")}${r.used_model?"":" (no model running — showing the closest article)"}</div>`:"")+`</div>`; };
+    $("#suadd").onclick = async () => { const t=$("#sut").value.trim(); if(!t) return;
+      await mod({module:"support_desk",action:"save",collection:"articles",item:{title:t,body:$("#sub").value}}); draw(); };
+    $("#sulist").innerHTML = items.length ? items.map(a =>
+      `<div class="modelrow"><span><b>${esc(a.title)}</b><div class="muted" style="font-size:12px">${esc((a.body||"").slice(0,80))}</div></span>`+
+      `<button class="ghost small sud" data-id="${a.id}">✕</button></div>`).join("") : `<p class="muted">No articles yet.</p>`;
+    document.querySelectorAll(".sud").forEach(x => x.onclick = async () => {
+      await mod({module:"support_desk",action:"delete",collection:"articles",id:x.dataset.id}); draw(); });
+  }
+  draw();
+}
+
+async function appSeo(){
+  $("#apptitle").textContent = "SEO Lab — on-page audit + keywords";
+  const body = $("#appbody");
+  body.innerHTML =
+    `<div class="panel" style="padding:12px;margin-bottom:12px"><b>On-page audit</b> <span class="muted">(paste your page's HTML — it stays on your PC)</span>`+
+    `<input id="sekw" placeholder="Target keyword (optional)" style="width:100%;margin-top:8px">`+
+    `<textarea id="sehtml" rows="6" placeholder="Paste page HTML here…" style="width:100%;margin-top:8px"></textarea>`+
+    `<div style="margin-top:8px"><button class="small" id="seaudit">Audit</button></div><div id="seout" style="margin-top:10px"></div></div>`+
+    `<div class="panel" style="padding:12px"><b>Keyword ideas</b>`+
+    `<input id="seseed" placeholder="Seed keyword (e.g. garden design)" style="width:100%;margin-top:8px">`+
+    `<div style="margin-top:8px"><button class="small" id="sekey">Get ideas</button></div><div id="sekout" style="margin-top:10px"></div></div>`;
+  $("#seaudit").onclick = async () => {
+    $("#seout").textContent = "Auditing…";
+    const r = await mod({action:"seo.audit",html:$("#sehtml").value,keyword:$("#sekw").value});
+    if(r.error){ $("#seout").textContent = "⚠ "+r.error; return; }
+    $("#seout").innerHTML = `<div style="font-size:22px;font-weight:700;margin-bottom:6px">Score: ${r.score}/100</div>`+
+      `<div class="muted" style="font-size:12px;margin-bottom:8px">Title: ${esc(r.title||"—")} · ${r.word_count} words · ${r.images} images</div>`+
+      r.issues.map(i => `<div style="color:${i.ok?'#3ba55d':'#e06c60'}">${i.ok?'✓':'✗'} ${esc(i.msg)}</div>`).join(""); };
+  $("#sekey").onclick = async () => {
+    const r = await mod({action:"seo.keywords",seed:$("#seseed").value});
+    if(r.error){ $("#sekout").textContent = "⚠ "+r.error; return; }
+    $("#sekout").innerHTML = r.ideas.map(k => `<span class="pill" style="margin:3px;display:inline-block">${esc(k)}</span>`).join(""); };
+}

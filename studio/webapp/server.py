@@ -24,6 +24,7 @@ sys.path.insert(0, str(STUDIO))
 
 import common as c
 import modules_fw          # noqa: E402
+import module_apps         # noqa: E402
 import providers            # noqa: E402
 
 STATIC = HERE / "static"
@@ -1143,6 +1144,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, do_module_backups(body))
             if path == "/api/module-restore":
                 return self._send(200, do_module_restore(body))
+            if path == "/api/mod":
+                return self._send(200, module_apps.handle(body))
             if path == "/api/chat":
                 return self._send(200, do_chat(body))
             if path == "/api/improve":
