@@ -501,24 +501,22 @@ FINAL_SIZES = {("480p", "wide"): (832, 480), ("480p", "tall"): (480, 832),
 # Video quality presets, tuned for the 6 GB card. More steps + lower shift = more
 # accurate and stable; fewer steps + higher shift = faster. CFG stays ~5 (higher
 # introduces flicker). Shift rule of thumb: <=8 steps -> 8, >=15 steps -> 5.
+# shift 8.0 is the official ComfyUI default for the single-stage TI2V-5B model we
+# use (the lower-shift-at-more-steps rule is for the 14B dual-expert models, not 5B).
+# So all presets keep 8.0; the owner can still override shift in the Advanced panel.
 VIDEO_PRESETS = {
     "fast":     {"steps": 8,  "cfg": 5.0, "shift": 8.0, "sampler": "uni_pc", "scheduler": "simple"},
-    "balanced": {"steps": 20, "cfg": 5.0, "shift": 6.0, "sampler": "uni_pc", "scheduler": "simple"},
-    "accurate": {"steps": 30, "cfg": 5.0, "shift": 5.0, "sampler": "uni_pc", "scheduler": "simple"},
+    "balanced": {"steps": 20, "cfg": 5.0, "shift": 8.0, "sampler": "uni_pc", "scheduler": "simple"},
+    "accurate": {"steps": 30, "cfg": 5.0, "shift": 8.0, "sampler": "uni_pc", "scheduler": "simple"},
 }
 VIDEO_SAMPLERS = ["uni_pc", "euler", "dpmpp_2m", "res_multistep", "heun"]
 VIDEO_SCHEDULERS = ["simple", "sgm_uniform", "beta", "normal", "karras"]
 
 
 def video_shift_for(steps):
-    """Flow-matching timestep shift matched to the step count: fewer steps need a
-    higher shift so coarse motion forms early; more steps want a lower shift for
-    finer late-stage refinement. Keeps motion coherent instead of jittery."""
-    if steps <= 8:
-        return 8.0
-    if steps <= 14:
-        return 6.0
-    return 5.0
+    """Flow-matching timestep shift. For the TI2V-5B model the validated default is
+    8.0 at every step count; the owner can experiment (5-8) via the Advanced panel."""
+    return 8.0
 
 
 def video_preset(name):

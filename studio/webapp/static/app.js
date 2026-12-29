@@ -250,6 +250,7 @@ $("#vidgo").onclick = async () => {
     motion: ($("#vidmotion")?$("#vidmotion").value:"normal"),
     sampler: ($("#vidsampler")?$("#vidsampler").value:""),
     scheduler: ($("#vidscheduler")?$("#vidscheduler").value:""),
+    shift: ($("#vidshift")&&$("#vidshift").value?parseFloat($("#vidshift").value):""),
     negative: ($("#vidneg")?$("#vidneg").value.trim():"")},
     $("#vidprogress"),
     r => {

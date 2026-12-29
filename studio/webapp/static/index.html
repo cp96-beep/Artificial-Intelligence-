@@ -150,7 +150,8 @@
         <div class="row" style="margin-top:8px">
           <label>Sampler <select id="vidsampler"><option value="">Auto (uni_pc)</option><option value="euler">euler</option><option value="dpmpp_2m">dpmpp_2m</option><option value="res_multistep">res_multistep</option><option value="heun">heun</option></select></label>
           <label>Scheduler <select id="vidscheduler"><option value="">Auto (simple)</option><option value="sgm_uniform">sgm_uniform</option><option value="beta">beta</option><option value="normal">normal</option><option value="karras">karras</option></select></label>
-          <span class="muted" style="font-size:12px">Leave on Auto unless a video looks off. The engine already matches motion-shift to the step count.</span>
+          <label>Motion shift <input id="vidshift" type="number" min="1" max="12" step="0.5" placeholder="8" style="width:70px"></label>
+          <span class="muted" style="font-size:12px">Leave blank for the tuned default (8). Lower (5–6) can sharpen fine detail on long runs; experiment if a clip looks off.</span>
         </div></details>
         <label style="margin-top:12px">Start from a picture (optional) — animates your image</label>
         <input type="file" id="vidstart" accept="image/*">
