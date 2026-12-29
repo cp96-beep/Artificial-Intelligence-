@@ -328,9 +328,14 @@ def do_video(body, progress):
     seconds = int(body.get("seconds", 5))
     quality = body.get("quality", "1080p")
     aspect = body.get("aspect", "wide")
-    steps = VID_STEPS.get(body.get("level", "standard"), 24)
+    level = body.get("level", "standard")
+    preset = c.video_preset({"fast": "fast", "standard": "balanced", "best": "accurate"}.get(level, "balanced"))
+    steps = int(body.get("steps") or preset["steps"])
+    shift = float(body["shift"]) if body.get("shift") else c.video_shift_for(steps)
+    sampler = body.get("sampler") or preset["sampler"]
+    scheduler = body.get("scheduler") or preset["scheduler"]
     smooth = bool(body.get("smooth", False))
-    cfg = {"subtle": 4.0, "normal": 5.0, "strong": 6.5}.get(body.get("motion", "normal"), 5.0)
+    cfg = {"subtle": 4.0, "normal": 5.0, "strong": 6.0}.get(body.get("motion", "normal"), preset["cfg"])
     neg = c.VIDEO_NEGATIVE + ((", " + body["negative"]) if body.get("negative") else "")
     # auto-enhance the prompt for clearer motion and quality
     if body.get("enhance", True) and c.ollama_ok():
@@ -353,7 +358,7 @@ def do_video(body, progress):
     try:
         out = c.make_continuous_video(shots, d / "clip.mp4", quality, aspect, start_image=start_img,
                                       max_seconds=seconds, work_dir=d / "parts", steps=steps, smooth=smooth,
-                                      cfg=cfg, negative=neg)
+                                      cfg=cfg, negative=neg, shift=shift, sampler=sampler, scheduler=scheduler)
     except Exception as e:
         raise RuntimeError(_friendly_gpu_error(e, quality))
     import pathlib

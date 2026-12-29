@@ -141,11 +141,17 @@
           <label>Length <select id="vidsecs"><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>
           <label>Quality <select id="vidqual"><option value="480p">480p (lightest, best for 6 GB)</option><option value="720p" selected>720p</option><option value="1080p">1080p (upscaled)</option></select></label>
           <label>Shape <select id="vidaspect"><option value="wide">Wide 16:9</option><option value="tall">Tall 9:16</option></select></label>
-          <label>Effort <select id="vidlevel"><option value="fast">Fast</option><option value="standard" selected>Standard</option><option value="best">Best (slow)</option></select></label>
+          <label>Accuracy <select id="vidlevel"><option value="fast">Fast (8 steps)</option><option value="standard" selected>Balanced (20 steps)</option><option value="best">Accurate (30 steps, best)</option></select></label>
           <label>Motion <select id="vidmotion"><option value="subtle">Subtle</option><option value="normal" selected>Normal</option><option value="strong">Strong</option></select></label>
           <label class="check"><input type="checkbox" id="vidsmooth"> Smooth motion</label>
           <button id="vidgo">Generate</button>
         </div>
+        <details style="margin-top:8px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Advanced (sampler &amp; scheduler)</summary>
+        <div class="row" style="margin-top:8px">
+          <label>Sampler <select id="vidsampler"><option value="">Auto (uni_pc)</option><option value="euler">euler</option><option value="dpmpp_2m">dpmpp_2m</option><option value="res_multistep">res_multistep</option><option value="heun">heun</option></select></label>
+          <label>Scheduler <select id="vidscheduler"><option value="">Auto (simple)</option><option value="sgm_uniform">sgm_uniform</option><option value="beta">beta</option><option value="normal">normal</option><option value="karras">karras</option></select></label>
+          <span class="muted" style="font-size:12px">Leave on Auto unless a video looks off. The engine already matches motion-shift to the step count.</span>
+        </div></details>
         <label style="margin-top:12px">Start from a picture (optional) — animates your image</label>
         <input type="file" id="vidstart" accept="image/*">
         <p class="muted" style="margin-top:10px">Video is slow on a 6 GB card — each 5s part can take several minutes. Keep the laptop awake.</p>

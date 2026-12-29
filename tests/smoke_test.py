@@ -45,4 +45,12 @@ assert _ma.handle({"action": "scheduler.book", "name": "A", "when": "2026-12-31 
 assert 0 <= _ma.handle({"action": "seo.audit", "html": "<title>x</title><h1>x</h1><p>" + "w " * 400 + "</p>"})["score"] <= 100
 assert len(_ma.handle({"action": "seo.keywords", "seed": "x"})["ideas"]) > 5
 assert _ma.handle({"action": "support.ask", "question": "hi"})  # no articles -> graceful message
+
+# video generation params: shift auto-matches steps; presets + sampler/scheduler wired
+assert c.video_shift_for(8) == 8.0 and c.video_shift_for(30) == 5.0
+assert c.video_preset("accurate")["steps"] == 30
+_wf = c.wan22_workflow("u", "cl", "v", "a fox", steps=30)
+assert _wf["7"]["inputs"]["shift"] == 5.0 and _wf["8"]["inputs"]["sampler_name"] == "uni_pc"
+_wf2 = c.wan22_workflow("u", "cl", "v", "a fox", steps=8, sampler="euler", scheduler="beta")
+assert _wf2["7"]["inputs"]["shift"] == 8.0 and _wf2["8"]["inputs"]["scheduler"] == "beta"
 print("SMOKE TEST PASSED")

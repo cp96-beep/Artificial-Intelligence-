@@ -498,6 +498,33 @@ FINAL_SIZES = {("480p", "wide"): (832, 480), ("480p", "tall"): (480, 832),
                ("1080p-ai", "wide"): (1920, 1080), ("1080p-ai", "tall"): (1080, 1920)}
 
 
+# Video quality presets, tuned for the 6 GB card. More steps + lower shift = more
+# accurate and stable; fewer steps + higher shift = faster. CFG stays ~5 (higher
+# introduces flicker). Shift rule of thumb: <=8 steps -> 8, >=15 steps -> 5.
+VIDEO_PRESETS = {
+    "fast":     {"steps": 8,  "cfg": 5.0, "shift": 8.0, "sampler": "uni_pc", "scheduler": "simple"},
+    "balanced": {"steps": 20, "cfg": 5.0, "shift": 6.0, "sampler": "uni_pc", "scheduler": "simple"},
+    "accurate": {"steps": 30, "cfg": 5.0, "shift": 5.0, "sampler": "uni_pc", "scheduler": "simple"},
+}
+VIDEO_SAMPLERS = ["uni_pc", "euler", "dpmpp_2m", "res_multistep", "heun"]
+VIDEO_SCHEDULERS = ["simple", "sgm_uniform", "beta", "normal", "karras"]
+
+
+def video_shift_for(steps):
+    """Flow-matching timestep shift matched to the step count: fewer steps need a
+    higher shift so coarse motion forms early; more steps want a lower shift for
+    finer late-stage refinement. Keeps motion coherent instead of jittery."""
+    if steps <= 8:
+        return 8.0
+    if steps <= 14:
+        return 6.0
+    return 5.0
+
+
+def video_preset(name):
+    return dict(VIDEO_PRESETS.get(name) or VIDEO_PRESETS["balanced"])
+
+
 def _model_in(folder, name):
     return ROOT / "ComfyUI" / "models" / folder / name
 
@@ -521,10 +548,14 @@ def video_models(comfy):
 
 
 def wan22_workflow(unet, clip, vae, prompt, negative=VIDEO_NEGATIVE, width=1280, height=704,
-                   frames=FRAMES_PER_PART, start_image=None, seed=None, steps=20, cfg=5.0, prefix="video"):
+                   frames=FRAMES_PER_PART, start_image=None, seed=None, steps=20, cfg=5.0,
+                   shift=None, sampler="uni_pc", scheduler="simple", prefix="video"):
     """Wan 2.2 5B. With start_image (an uploaded ComfyUI name) the clip continues from that picture.
-    Saves every frame as a PNG so clips can be chained and joined exactly."""
+    Saves every frame as a PNG so clips can be chained and joined exactly.
+    shift/sampler/scheduler control motion coherence and accuracy; shift auto-matches steps."""
     seed = seed if seed is not None else random.randint(1, 2**31)
+    if shift is None:
+        shift = video_shift_for(steps)
     latent = {"vae": ["3", 0], "width": width, "height": height, "length": frames, "batch_size": 1}
     wf = {
         "1": {"class_type": "UNETLoader", "inputs": {"unet_name": unet, "weight_dtype": "default"}},
@@ -533,9 +564,9 @@ def wan22_workflow(unet, clip, vae, prompt, negative=VIDEO_NEGATIVE, width=1280,
         "4": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt, "clip": ["2", 0]}},
         "5": {"class_type": "CLIPTextEncode", "inputs": {"text": negative, "clip": ["2", 0]}},
         "6": {"class_type": "Wan22ImageToVideoLatent", "inputs": latent},
-        "7": {"class_type": "ModelSamplingSD3", "inputs": {"shift": 8.0, "model": ["1", 0]}},
+        "7": {"class_type": "ModelSamplingSD3", "inputs": {"shift": float(shift), "model": ["1", 0]}},
         "8": {"class_type": "KSampler", "inputs": {
-            "seed": seed, "steps": steps, "cfg": cfg, "sampler_name": "uni_pc", "scheduler": "simple",
+            "seed": seed, "steps": steps, "cfg": cfg, "sampler_name": sampler, "scheduler": scheduler,
             "denoise": 1.0, "model": ["7", 0], "positive": ["4", 0], "negative": ["5", 0],
             "latent_image": ["6", 0]}},
         "9": {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["3", 0]}},
@@ -572,7 +603,8 @@ def _encode_frames(files, out_mp4, fw, fh, fps=None, sharpen=True):
 
 def make_continuous_video(shots, out_mp4, quality="1080p", aspect="wide", start_image=None,
                           seed=None, work_dir=None, max_seconds=None, steps=24, smooth=False,
-                          sharpen=True, cfg=5.0, negative=VIDEO_NEGATIVE, crossfade=0.3, deflicker=True):
+                          sharpen=True, cfg=5.0, negative=VIDEO_NEGATIVE, crossfade=0.3, deflicker=True,
+                          shift=None, sampler="uni_pc", scheduler="simple"):
     """Make one smooth video from a list of shot prompts (~5 s each).
     Every part starts from the last frame of the part before, so the action flows on.
     start_image: optional picture file to begin from. Returns the mp4 path."""
@@ -599,7 +631,8 @@ def make_continuous_video(shots, out_mp4, quality="1080p", aspect="wide", start_
         print(f"\n  Part {i}/{len(shots)}: {shot[:90]}")
         try:
             wf = wan22_workflow(unet, clip, vae, shot, negative=negative, width=gw, height=gh, start_image=current,
-                                seed=seed + i, steps=steps, cfg=cfg, prefix=f"studio_part{i:03}")
+                                seed=seed + i, steps=steps, cfg=cfg, shift=shift, sampler=sampler,
+                                scheduler=scheduler, prefix=f"studio_part{i:03}")
             part_dir = work / f"part{i:03}"
             files = sorted(f for f in comfy.run(wf, part_dir) if f.suffix.lower() == ".png")
             if not files:
