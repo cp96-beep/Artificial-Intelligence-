@@ -391,12 +391,20 @@ else {
     $vbs = @'
 ' Local AI Studio - launches the app window with no console, ever.
 Set fso = CreateObject("Scripting.FileSystemObject")
-root = fso.GetParentFolderName(WScript.ScriptFullName) & "\"
+root = fso.GetParentFolderName(WScript.ScriptFullName)
 Set sh = CreateObject("WScript.Shell")
 sh.CurrentDirectory = root
-exe = root & "venv\Scripts\pythonw.exe"
-If Not fso.FileExists(exe) Then exe = root & "venv\Scripts\python.exe"
-sh.Run """" & exe & """ """ & root & "studio\webapp\server.py""", 0, False
+sh.Environment("PROCESS")("LOCALAI_HOME") = root
+server = root & "\studio\webapp\server.py"
+exe = root & "\venv\Scripts\pythonw.exe"
+If Not fso.FileExists(exe) Then exe = root & "\venv\Scripts\python.exe"
+If Not fso.FileExists(exe) Then
+    MsgBox "Local AI Studio isn't fully installed (Python was not found)." & vbCrLf & "Please run the Setup Wizard again.", 48, "Local AI Studio"
+ElseIf Not fso.FileExists(server) Then
+    MsgBox "Some Local AI Studio files are missing." & vbCrLf & "Please run the Setup Wizard again.", 48, "Local AI Studio"
+Else
+    sh.Run """" & exe & """ """ & server & """", 0, False
+End If
 '@
     Set-Content -Path (Join-Path $Root 'Local AI Studio.vbs') -Value $vbs -Encoding ASCII
     Make-Shortcut 'Local AI Studio' (Join-Path $Root 'Local AI Studio.vbs') $Root '' $appIcon

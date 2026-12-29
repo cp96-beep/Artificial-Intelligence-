@@ -10,7 +10,11 @@ import time
 import uuid
 from pathlib import Path
 
-ROOT = Path(os.environ.get("LOCALAI_HOME", Path.home() / "LocalAI"))
+# Home folder (e.g. Z:\LocalAI). Prefer LOCALAI_HOME, but if it's unset (e.g. the
+# app was launched without it) derive it from this file's location: common.py always
+# lives at <ROOT>/studio/common.py, so <ROOT> is two folders up. This makes the app
+# find its models/outputs regardless of how it was launched.
+ROOT = Path(os.environ.get("LOCALAI_HOME") or Path(__file__).resolve().parent.parent)
 OUTPUTS = ROOT / "outputs"
 SETTINGS_FILE = ROOT / "settings.json"
 
