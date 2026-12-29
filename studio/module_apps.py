@@ -26,6 +26,19 @@ import modules_fw as fw
 # Modules that have a working data app here (the others are hardware-bound or partial).
 BUILDABLE = {"workspace", "projects", "scheduler", "support_desk", "seo_lab"}
 
+# The main collection per module, for at-a-glance counts in the Apps tab.
+PRIMARY = {"workspace": ("notes", "note"), "projects": ("cards", "task"),
+           "scheduler": ("bookings", "booking"), "support_desk": ("articles", "article")}
+
+
+def counts():
+    """How many items each module holds, for the Apps overview."""
+    out = {}
+    for mod, (coll, noun) in PRIMARY.items():
+        n = len(_load(mod, coll))
+        out[mod] = {"n": n, "noun": noun}
+    return out
+
 
 # ---------------------------------------------------------------- tiny JSON store
 def _file(mod, collection):
@@ -293,6 +306,9 @@ def handle(body):
         return {"error": "bad request"}
     action = body.get("action")
     mod = body.get("module")
+
+    if action == "counts":
+        return {"counts": counts()}
 
     # special per-module actions
     if action in _SPECIAL:

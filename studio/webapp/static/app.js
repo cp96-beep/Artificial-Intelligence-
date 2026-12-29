@@ -795,7 +795,7 @@ async function loadApps(){
     const col = STATUS_COL[m.status]||"var(--muted)", lbl = STATUS_LBL[m.status]||m.status;
     html += `<div class="panel" style="padding:14px 16px;margin-top:10px">`+
       `<div class="modelrow" style="border:0;padding:0">`+
-      `<span><b>${m.name}</b> <span class="muted">— ${m.covers}</span>`+
+      `<span><b>${m.name}</b> <span class="muted">— ${m.covers}</span><span class="muted appcount" data-id="${m.id}"></span>`+
       `<div style="font-size:12.5px;color:${col}">● ${lbl}${m.note?(" · "+m.note):""}${m.backups?(" · "+m.backups+" backup(s)"):""}</div></span>`+
       `<span style="display:flex;gap:6px">`+
       (BUILDABLE_APPS[m.id]?`<button class="primary small appopen" data-id="${m.id}" style="flex:0 0 auto">Open</button>`:"")+
@@ -805,6 +805,14 @@ async function loadApps(){
   });
   $("#appslist").innerHTML = html;
   $("#appview").style.display = "none"; $("#appslist").style.display = ""; $("#appsperms").style.display = "";
+  // at-a-glance item counts for the ready modules
+  mod({action:"counts"}).then(cr => {
+    const c = (cr && cr.counts) || {};
+    Object.keys(c).forEach(id => {
+      const el = document.querySelector(`.appcount[data-id="${id}"]`);
+      if (el) el.textContent = c[id].n ? ` · ${c[id].n} ${c[id].noun}${c[id].n===1?"":"s"}` : "";
+    });
+  }).catch(()=>{});
   document.querySelectorAll(".appopen").forEach(b => b.addEventListener("click", () => openApp(b.dataset.id)));
   document.querySelectorAll(".appbackup").forEach(b => b.addEventListener("click", async () => {
     b.disabled = true; $("#appsprogress").textContent = "Backing up "+b.dataset.id+"…";
