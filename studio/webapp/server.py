@@ -177,6 +177,7 @@ def do_image(body, progress):
         prompt = ch["description"] + ", " + prompt
         if seed is None:
             seed = ch.get("seed")
+    prompt += c.cinematic_suffix(body)  # shot/camera/lens/light/mood presets
     d = c.new_output_dir("images", prompt)
     (d / "prompt.txt").write_text(prompt, encoding="utf-8")
     # Reference images (img2img starting points to keep the subject/look). You can pass
@@ -326,6 +327,7 @@ def do_video(body, progress):
     prompt = (body.get("prompt") or "").strip()
     if not prompt:
         raise RuntimeError("Describe the shot.")
+    prompt += c.cinematic_suffix(body)  # shot/camera/lens/light/mood presets
     seconds = int(body.get("seconds", 5))
     quality = body.get("quality", "1080p")
     aspect = body.get("aspect", "wide")
@@ -719,6 +721,7 @@ def do_movie(body, progress):
     for idx, sc in enumerate(scenes, 1):
         base = sc["prompt"].strip()
         prompt = (style.strip() + ", " + base) if style and style.strip() else base
+        prompt += c.cinematic_suffix(body)  # movie-wide shot/camera/lens/light/mood
         secs = max(2, int(sc.get("seconds", 5)))
         # resolve this scene's starting reference frame (uploaded / from previous / auto keyframe)
         start_img = _scene_start_image(sc, idx, prev_clip, seed, comfy, d, aspect, style, progress)

@@ -54,6 +54,10 @@ assert _wf["7"]["inputs"]["shift"] == 8.0 and _wf["8"]["inputs"]["sampler_name"]
 _wf2 = c.wan22_workflow("u", "cl", "v", "a fox", steps=8, shift=5.0, sampler="euler", scheduler="beta")
 assert _wf2["7"]["inputs"]["shift"] == 5.0 and _wf2["8"]["inputs"]["scheduler"] == "beta"
 
+# cinematic presets compose into a prompt suffix
+assert c.cinematic_suffix({"shot": "wide shot", "camera": "slow dolly push-in"}) == ", wide shot, slow dolly push-in"
+assert c.cinematic_suffix({}) == "" and c.cinematic_suffix({"shot": ""}) == ""
+
 # movie composition: transitions, title card, full assembly (ffmpeg only, no GPU)
 import movie as _mv, subprocess as _sp
 _ff = c.ffmpeg_exe()

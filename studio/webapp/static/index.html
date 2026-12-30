@@ -86,6 +86,7 @@
           <button class="ghost" id="imgsavechar">Save as character</button>
           <button id="imggo">Generate</button>
         </div>
+        <div style="margin-top:8px"><span class="muted" style="font-size:12px">Cinematic look (optional — shot, angle, lens, light, mood):</span><div class="cinerow" data-prefix="img" style="margin-top:4px"></div></div>
         <label style="margin-top:14px">Reference image (optional) — keep this subject / look</label>
         <div class="row" style="margin-top:6px">
           <input type="file" id="imgref" accept="image/*">
@@ -147,6 +148,7 @@
           <label class="check"><input type="checkbox" id="vidsmooth"> Smooth motion</label>
           <button id="vidgo">Generate</button>
         </div>
+        <div style="margin-top:8px"><span class="muted" style="font-size:12px">Cinematic look (optional — shot, angle, camera move, lens, light, mood):</span><div class="cinerow" data-prefix="vid" style="margin-top:4px"></div></div>
         <details style="margin-top:8px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Advanced (sampler &amp; scheduler)</summary>
         <div class="row" style="margin-top:8px">
           <label>Sampler <select id="vidsampler"><option value="">Auto (uni_pc)</option><option value="euler">euler</option><option value="dpmpp_2m">dpmpp_2m</option><option value="res_multistep">res_multistep</option><option value="heun">heun</option></select></label>
@@ -247,6 +249,7 @@
           <label>Motion <select id="mvmotion"><option value="subtle">Subtle</option><option value="normal" selected>Normal</option><option value="strong">Strong</option></select></label>
           <button id="mvgo">Make the movie</button>
         </div>
+        <div style="margin-top:8px"><span class="muted" style="font-size:12px">Cinematic look for the whole movie (optional):</span><div class="cinerow" data-prefix="mv" style="margin-top:4px"></div></div>
         <p class="muted" style="font-size:12px;margin-top:6px">Each scene takes several minutes on a 6 GB card. Keep the laptop awake. Scenes are saved individually too.</p>
       </div>
       <div class="progress" id="mvprogress"></div>

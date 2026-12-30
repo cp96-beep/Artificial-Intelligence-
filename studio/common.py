@@ -523,6 +523,44 @@ def video_preset(name):
     return dict(VIDEO_PRESETS.get(name) or VIDEO_PRESETS["balanced"])
 
 
+# Cinematic preset vocabulary. The UI sends the chosen phrase per field; the backend
+# just appends the non-empty ones to the prompt. Pure prompt-craft - works for image
+# and video, no GPU cost, big quality/variety gain.
+CINEMATIC = {
+    "shot": ["extreme wide shot", "wide shot", "full shot", "medium shot",
+             "medium close-up", "close-up", "extreme close-up", "establishing shot"],
+    "angle": ["eye-level angle", "low angle looking up", "high angle looking down",
+              "bird's-eye top-down view", "dutch tilt", "over-the-shoulder shot", "first-person POV"],
+    "camera": ["static locked-off camera", "slow dolly push-in", "slow dolly pull-out",
+               "camera pans left", "camera pans right", "camera tilts up",
+               "camera orbits the subject", "tracking shot following the subject",
+               "handheld camera with subtle shake", "crane shot rising up",
+               "smooth zoom in", "aerial drone shot"],
+    "lens": ["24mm wide lens", "35mm lens", "50mm lens",
+             "85mm portrait lens, shallow depth of field", "200mm telephoto, compressed",
+             "macro lens", "anamorphic lens with lens flare"],
+    "light": ["golden hour warm light", "blue hour", "night, moody lighting",
+              "soft studio three-point lighting", "rim backlight", "silhouette, strong backlight",
+              "bright high-key lighting", "dramatic low-key lighting",
+              "neon practical lights", "soft overcast light"],
+    "mood": ["cinematic film still, highly detailed", "dreamy, soft, ethereal",
+             "tense, dramatic", "epic, grand scale", "film noir, high contrast",
+             "warm and cozy", "cold, desaturated", "vibrant, saturated colours"],
+}
+CINEMATIC_FIELDS = ("shot", "angle", "camera", "lens", "light", "mood")
+
+
+def cinematic_suffix(opts):
+    """Join the chosen cinematic phrases (shot/angle/camera/lens/light/mood) into a
+    prompt suffix. Only camera-related fields make sense for a still image, but extra
+    ones do no harm."""
+    if not isinstance(opts, dict):
+        return ""
+    parts = [str(opts.get(k)).strip() for k in CINEMATIC_FIELDS
+             if opts.get(k) and str(opts.get(k)).strip()]
+    return (", " + ", ".join(parts)) if parts else ""
+
+
 def _model_in(folder, name):
     return ROOT / "ComfyUI" / "models" / folder / name
 

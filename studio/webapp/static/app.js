@@ -63,17 +63,9 @@ $("#chatform").addEventListener("submit", async e => {
 });
 
 /* ---- image ---- */
-$("#imggo").addEventListener("click", async () => {
-  const prompt = $("#imgprompt").value.trim();
-  if (!prompt){ $("#imgprogress").textContent = "Describe the picture first."; return; }
-  $("#imggo").disabled = true; $("#imggrid").innerHTML = "";
-  $("#imgprogress").textContent = "Starting…";
-  const start = await api("/api/image", {
-    prompt, aspect:$("#imgaspect").value, count:parseInt($("#imgcount").value,10),
-    improve:$("#imgimprove").checked });
-  if (start.error){ $("#imgprogress").textContent = "⚠ " + start.error; $("#imggo").disabled = false; return; }
-  poll(start.job);
-});
+/* NOTE: the image Generate handler is the .onclick defined later (with quality,
+   character, references, cinematic). A second addEventListener here used to fire
+   a duplicate image job on every click - removed. */
 async function poll(job){
   const j = await api("/api/job/" + job);
   $("#imgprogress").textContent = j.progress || "Working…";
@@ -208,7 +200,7 @@ const _imgBody = () => ({
   count: parseInt($("#imgcount").value,10), improve: $("#imgimprove").checked,
   quality: $("#imgquality").value,
   mode: ($("#imgmode") ? $("#imgmode").value : "normal"),
-  negative: ($("#imgneg") ? $("#imgneg").value.trim() : "") });
+  negative: ($("#imgneg") ? $("#imgneg").value.trim() : ""), ...cineGet("img") });
 /* re-wire generate to include quality (override earlier handler) */
 $("#imggo").onclick = async () => {
   const b = _imgBody();
@@ -247,6 +239,7 @@ $("#vidgo").onclick = async () => {
   $("#vidgo").disabled = true; $("#vidresult").innerHTML = "";
   runJob("/api/video", {prompt, seconds:parseInt($("#vidsecs").value,10), quality:$("#vidqual").value,
     aspect:$("#vidaspect").value, level:$("#vidlevel").value, smooth:$("#vidsmooth").checked, image,
+    ...cineGet("vid"),
     motion: ($("#vidmotion")?$("#vidmotion").value:"normal"),
     sampler: ($("#vidsampler")?$("#vidsampler").value:""),
     scheduler: ($("#vidscheduler")?$("#vidscheduler").value:""),
@@ -1069,7 +1062,7 @@ function mvSeed(){ if(!window._mvSeed) window._mvSeed = Math.floor(Math.random()
     $("#mvgo").disabled = true; $("#mvresult").innerHTML = "";
     runJob("/api/movie", {
       scenes, transition:$("#mvtransition").value, quality:$("#mvqual").value, aspect:$("#mvaspect").value,
-      level:$("#mvlevel").value, motion:$("#mvmotion").value, characters:$("#mvchars").value.trim(), seed:mvSeed(),
+      level:$("#mvlevel").value, motion:$("#mvmotion").value, characters:$("#mvchars").value.trim(), seed:mvSeed(), ...cineGet("mv"),
       title:$("#mvtitle").value.trim(), subtitle:$("#mvsubtitle").value.trim(), end_text:$("#mvend").value.trim()
     }, $("#mvprogress"),
       r => {
@@ -1085,3 +1078,28 @@ function mvSeed(){ if(!window._mvSeed) window._mvSeed = Math.floor(Math.random()
       () => { $("#mvgo").disabled = false; });
   };
 })();
+
+/* ---- Cinematic preset selectors (shot / angle / camera / lens / light / mood) ---- */
+const CINE = {
+  shot: [["Shot size",""],["Extreme wide","extreme wide shot"],["Wide","wide shot"],["Full","full shot"],["Medium","medium shot"],["Medium close","medium close-up"],["Close-up","close-up"],["Extreme close","extreme close-up"],["Establishing","establishing shot"]],
+  angle: [["Angle",""],["Eye level","eye-level angle"],["Low angle","low angle looking up"],["High angle","high angle looking down"],["Bird's eye","bird's-eye top-down view"],["Dutch tilt","dutch tilt"],["Over shoulder","over-the-shoulder shot"],["POV","first-person POV"]],
+  camera: [["Camera move",""],["Static","static locked-off camera"],["Push in","slow dolly push-in"],["Pull out","slow dolly pull-out"],["Pan left","camera pans left"],["Pan right","camera pans right"],["Tilt up","camera tilts up"],["Orbit","camera orbits the subject"],["Tracking","tracking shot following the subject"],["Handheld","handheld camera with subtle shake"],["Crane up","crane shot rising up"],["Zoom in","smooth zoom in"],["Drone","aerial drone shot"]],
+  lens: [["Lens",""],["24mm wide","24mm wide lens"],["35mm","35mm lens"],["50mm","50mm lens"],["85mm portrait","85mm portrait lens, shallow depth of field"],["Telephoto","200mm telephoto, compressed"],["Macro","macro lens"],["Anamorphic","anamorphic lens with lens flare"]],
+  light: [["Lighting",""],["Golden hour","golden hour warm light"],["Blue hour","blue hour"],["Night","night, moody lighting"],["Studio","soft studio three-point lighting"],["Rim light","rim backlight"],["Silhouette","silhouette, strong backlight"],["High key","bright high-key lighting"],["Low key","dramatic low-key lighting"],["Neon","neon practical lights"],["Overcast","soft overcast light"]],
+  mood: [["Mood",""],["Cinematic","cinematic film still, highly detailed"],["Dreamy","dreamy, soft, ethereal"],["Tense","tense, dramatic"],["Epic","epic, grand scale"],["Noir","film noir, high contrast"],["Warm","warm and cozy"],["Cold","cold, desaturated"],["Vibrant","vibrant, saturated colours"]]
+};
+function buildCine(){
+  document.querySelectorAll(".cinerow").forEach(div => {
+    const p = div.dataset.prefix;
+    div.innerHTML = Object.keys(CINE).map(field =>
+      `<select id="${p}${field}" style="margin:2px 4px 2px 0">`+
+      CINE[field].map(([lab,val]) => `<option value="${val}">${lab}</option>`).join("")+
+      `</select>`).join("");
+  });
+}
+function cineGet(p){
+  const o = {};
+  ["shot","angle","camera","lens","light","mood"].forEach(f => { const el = $("#"+p+f); if (el && el.value) o[f] = el.value; });
+  return o;
+}
+buildCine();
