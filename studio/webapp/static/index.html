@@ -210,13 +210,21 @@
         <div style="height:8px"></div>
         <label>End card text (optional)</label>
         <input id="mvend" type="text" placeholder="The End">
+        <div style="height:8px"></div>
+        <label>Characters &amp; style — kept across every scene (optional)</label>
+        <input id="mvchars" type="text" placeholder="e.g. a young woman with red curly hair in a green coat, cinematic, warm light">
       </div>
       <div class="panel" style="margin-top:14px">
-        <div style="display:flex;align-items:center;justify-content:space-between">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px">
           <h3 style="margin:0">Scenes</h3>
-          <button class="ghost small" id="mvaddscene">+ Add scene</button>
+          <span style="display:flex;gap:6px">
+            <button class="ghost small" id="mvframes">Prepare reference frames</button>
+            <button class="ghost small" id="mvaddscene">+ Add scene</button>
+          </span>
         </div>
+        <p class="muted" style="font-size:12px;margin:6px 0 0">Each scene starts from a frame: an auto image from its description, your own uploaded first frame (with your characters), or the previous scene's last frame. "Prepare reference frames" makes the auto images so you can check them before the slow render.</p>
         <div id="mvscenes" style="margin-top:10px"></div>
+        <div class="progress" id="mvframesmsg"></div>
       </div>
       <div class="panel" style="margin-top:14px">
         <div class="row">

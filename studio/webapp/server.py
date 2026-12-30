@@ -589,6 +589,108 @@ STORY_WRITER = ("You are a skilled creative writer. Write vivid, original storie
                 "clear structure, natural dialogue and a satisfying ending. Put a title on the first line.")
 
 
+def generate_keyframe(comfy, prompt, aspect, seed, out_dir, style=""):
+    """Generate ONE starting reference image for a scene and return its file path.
+    A fixed seed makes it reproducible, so a previewed frame matches the final one."""
+    good, bad = c.valid_checkpoints(comfy)
+    if not good:
+        raise RuntimeError("No image model installed - add SDXL or SD 1.5 in AI Catalog.")
+    ckpt = next((x for x in good if "v1-5" in x.lower() or "sd15" in x.lower()), good[0])
+    w, h = c.image_size(ckpt, aspect)
+    vae = c.find_vae()
+    easyneg = c.find_embedding("EasyNegative") or c.find_embedding("badhand") or c.find_embedding("bad-hands")
+    neg = c.NEGATIVE
+    if easyneg:
+        neg = f"embedding:{easyneg}, " + neg
+    full = (style.strip() + ", " + prompt) if style and style.strip() else prompt
+    wf = c.image_workflow(ckpt, full, negative=neg, width=w, height=h, steps=30, seed=seed,
+                          sampler="dpmpp_2m", scheduler="karras", cfg=7.0, vae=vae)
+    for f in comfy.run(wf, out_dir):
+        return Path(f)
+    raise RuntimeError("Keyframe generation produced no image.")
+
+
+def _movie_aspect_for_image(aspect):
+    # video 'wide'/'tall' -> image aspect names used by image_size
+    return {"wide": "landscape", "tall": "portrait"}.get(aspect, "landscape")
+
+
+def _scene_start_image(scene, idx, prev_clip, base_seed, comfy, d, video_aspect, style, progress):
+    """Resolve a scene's starting reference frame -> a PNG path (or None for pure
+    text-to-video). Sources: an uploaded first frame, the previous scene's last
+    frame ('continue'), or an auto-generated keyframe from the scene description."""
+    frame = scene.get("frame") or {}
+    mode = frame.get("mode", "auto")
+    img = frame.get("image")
+    # an uploaded/kept image (data URL) always wins
+    if img and str(img).startswith("data:"):
+        try:
+            return _decode_dataurl(img, d / f"scene{idx:02}_frame.png")
+        except Exception as e:
+            progress(f"Scene {idx} frame skipped: {str(e)[:50]}")
+    if mode == "continue" and prev_clip and Path(prev_clip).exists():
+        last = d / f"scene{idx:02}_fromprev.png"
+        try:
+            c.ffmpeg(["-sseof", "-1", "-i", str(prev_clip), "-frames:v", "1", "-q:v", "2", str(last)])
+            if last.exists():
+                return last
+        except Exception:
+            pass
+    if mode == "none":
+        return None
+    # default: auto keyframe from the scene description (reproducible via seed)
+    if comfy is not None:
+        progress(f"Scene {idx}: preparing the starting frame...")
+        seed = (base_seed + idx) if base_seed is not None else None
+        try:
+            return generate_keyframe(comfy, scene["prompt"].strip(),
+                                     _movie_aspect_for_image(video_aspect), seed,
+                                     d / f"scene{idx:02}_key", style)
+        except Exception as e:
+            progress(f"Scene {idx}: keyframe skipped ({str(e)[:50]}); animating from text.")
+    return None
+
+
+def do_movie_frames(body, progress):
+    """Prepare the starting reference image for each scene (without making video yet),
+    so they can be reviewed/replaced first. Uploaded frames are returned as-is."""
+    scenes = [s for s in (body.get("scenes") or []) if (s.get("prompt") or "").strip()]
+    if not scenes:
+        raise RuntimeError("Add at least one scene first.")
+    aspect = body.get("aspect", "wide")
+    style = body.get("characters", "")
+    seed = body.get("seed")
+    seed = int(seed) if str(seed).strip() not in ("", "None", "null") else None
+    d = c.new_output_dir("movies", "frames " + scenes[0]["prompt"])
+    comfy = c.Comfy()
+    progress("Starting image engine...")
+    if not comfy.ensure():
+        raise RuntimeError("ComfyUI did not start. Check LocalAI\\comfyui-log.txt")
+    frames = []
+    for idx, sc in enumerate(scenes, 1):
+        fr = sc.get("frame") or {}
+        if fr.get("image", "").startswith("data:"):
+            p = _decode_dataurl(fr["image"], d / f"scene{idx:02}_frame.png")
+            frames.append({"scene": idx, "url": _serve_path(p), "source": "yours"})
+            continue
+        if fr.get("mode") == "continue":
+            frames.append({"scene": idx, "url": None, "source": "from previous scene"})
+            continue
+        if fr.get("mode") == "none":
+            frames.append({"scene": idx, "url": None, "source": "no start frame (text only)"})
+            continue
+        progress(f"Scene {idx}/{len(scenes)}: making the starting frame...")
+        try:
+            kp = generate_keyframe(comfy, sc["prompt"].strip(),
+                                   _movie_aspect_for_image(aspect),
+                                   (seed + idx) if seed is not None else None,
+                                   d / f"scene{idx:02}_key", style)
+            frames.append({"scene": idx, "url": _serve_path(kp), "source": "auto"})
+        except Exception as e:
+            frames.append({"scene": idx, "url": None, "source": "failed: " + str(e)[:60]})
+    return {"frames": frames, "folder": str(d)}
+
+
 def do_movie(body, progress):
     """Short movie: generate each scene, then assemble with transitions + title/end
     graphics. Scenes = [{prompt, seconds, caption?}, ...]."""
@@ -605,18 +707,29 @@ def do_movie(body, progress):
     cfg = {"subtle": 4.0, "normal": 5.0, "strong": 6.0}.get(body.get("motion", "normal"), preset["cfg"])
     transition = body.get("transition", "crossfade")
     import math
+    style = body.get("characters", "")
+    seed = body.get("seed")
+    seed = int(seed) if str(seed).strip() not in ("", "None", "null") else None
     d = c.new_output_dir("movies", scenes[0].get("prompt", "movie"))
+    comfy = c.Comfy()
+    progress("Starting engine...")
+    comfy.ensure()
     scene_clips = []
+    prev_clip = None
     for idx, sc in enumerate(scenes, 1):
-        prompt = sc["prompt"].strip()
+        base = sc["prompt"].strip()
+        prompt = (style.strip() + ", " + base) if style and style.strip() else base
         secs = max(2, int(sc.get("seconds", 5)))
+        # resolve this scene's starting reference frame (uploaded / from previous / auto keyframe)
+        start_img = _scene_start_image(sc, idx, prev_clip, seed, comfy, d, aspect, style, progress)
         progress(f"Scene {idx}/{len(scenes)}: generating ~{secs}s (this is the slow part)...")
         parts = max(1, math.ceil(secs / 5))
         shots = [prompt] + [f"{prompt}. The motion continues smoothly from the previous moment."
                             for _ in range(parts - 1)]
         sp = d / f"scene{idx:02}.mp4"
-        c.make_continuous_video(shots, sp, quality, aspect, steps=steps, cfg=cfg,
+        c.make_continuous_video(shots, sp, quality, aspect, start_image=start_img, steps=steps, cfg=cfg,
                                 negative=c.VIDEO_NEGATIVE, work_dir=d / f"scene{idx:02}_parts")
+        prev_clip = sp
         if sc.get("caption"):
             cap = d / f"scene{idx:02}_cap.mp4"
             try:
@@ -1216,6 +1329,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"job": run_bg(lambda prog: do_video(body, prog))})
             if path == "/api/video-extend":
                 return self._send(200, {"job": run_bg(lambda prog: do_video_extend(body, prog))})
+            if path == "/api/movie-frames":
+                return self._send(200, {"job": run_bg(lambda prog: do_movie_frames(body, prog))})
             if path == "/api/movie":
                 return self._send(200, {"job": run_bg(lambda prog: do_movie(body, prog))})
             if path == "/api/settings":

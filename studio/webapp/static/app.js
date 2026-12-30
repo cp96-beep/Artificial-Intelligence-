@@ -1006,30 +1006,70 @@ function mvAddScene(prefill){
   row.innerHTML =
     `<div style="display:flex;gap:8px;align-items:flex-start">`+
     `<textarea class="mvprompt" rows="2" placeholder="Describe this scene, e.g. a lighthouse at dawn, waves crashing, slow camera push" style="flex:1"></textarea>`+
-    `<button class="ghost small mvdel" title="Remove scene">✕</button></div>`+
+    `<button class="ghost small mvdel" title="Remove scene">\u2715</button></div>`+
     `<div class="row" style="margin-top:6px">`+
     `<label>Length <select class="mvsecs"><option value="5">5s</option><option value="10">10s</option><option value="15">15s</option></select></label>`+
-    `<label>Caption (optional) <input class="mvcap" type="text" placeholder="on-screen text for this scene" style="width:220px"></label>`+
-    `</div>`;
+    `<label>Start frame <select class="mvframemode"><option value="auto">Auto (from text)</option><option value="upload">Upload my frame</option><option value="continue">From previous scene</option><option value="none">None (text only)</option></select></label>`+
+    `<input class="mvframefile" type="file" accept="image/*" style="display:none">`+
+    `<label>Caption <input class="mvcap" type="text" placeholder="on-screen text" style="width:180px"></label>`+
+    `</div><div class="mvframeprev" style="margin-top:6px"></div>`;
   wrap.appendChild(row);
   row.querySelector(".mvdel").onclick = () => { row.remove(); if(!wrap.children.length) mvAddScene(); };
+  const modeSel = row.querySelector(".mvframemode"), fileIn = row.querySelector(".mvframefile");
+  modeSel.onchange = () => { fileIn.style.display = modeSel.value==="upload" ? "" : "none"; };
+  fileIn.onchange = () => {
+    const f = fileIn.files[0]; if(!f) return;
+    const rd = new FileReader();
+    rd.onload = () => { row._frameImage = rd.result;
+      row.querySelector(".mvframeprev").innerHTML = `<img src="${rd.result}" style="max-height:84px;border-radius:8px;border:1px solid var(--line)"> <span class="muted" style="font-size:11px">your frame</span>`; };
+    rd.readAsDataURL(f);
+  };
   if (prefill && prefill.prompt) row.querySelector(".mvprompt").value = prefill.prompt;
 }
+function mvSceneFrame(row){
+  const mode = row.querySelector(".mvframemode").value;
+  const img = row._frameImage || "";
+  return (img && img.startsWith("data:")) ? {mode:"upload", image:img} : {mode};
+}
+function mvCollect(){
+  return [...document.querySelectorAll(".mvscene")].map(r => ({
+    prompt: r.querySelector(".mvprompt").value.trim(),
+    seconds: parseInt(r.querySelector(".mvsecs").value, 10),
+    caption: r.querySelector(".mvcap").value.trim(),
+    frame: mvSceneFrame(r)
+  })).filter(s => s.prompt);
+}
+function mvSeed(){ if(!window._mvSeed) window._mvSeed = Math.floor(Math.random()*1e9); return window._mvSeed; }
 (function(){
   const wrap = $("#mvscenes");
   if (wrap && !wrap.children.length){ mvAddScene(); mvAddScene(); }
   if ($("#mvaddscene")) $("#mvaddscene").onclick = () => mvAddScene();
+  if ($("#mvframes")) $("#mvframes").onclick = () => {
+    const scenes = mvCollect();
+    if (!scenes.length){ $("#mvframesmsg").textContent = "Add a scene with a description first."; return; }
+    $("#mvframes").disabled = true;
+    runJob("/api/movie-frames",
+      {scenes, aspect:$("#mvaspect").value, characters:$("#mvchars").value.trim(), seed:mvSeed()},
+      $("#mvframesmsg"),
+      r => {
+        if (!r || !r.frames) return;
+        const rows = [...document.querySelectorAll(".mvscene")];
+        r.frames.forEach(fr => {
+          const row = rows[fr.scene-1]; if (!row) return;
+          const prev = row.querySelector(".mvframeprev");
+          if (fr.url) prev.innerHTML = `<img src="${fr.url}" style="max-height:84px;border-radius:8px;border:1px solid var(--line)"> <span class="muted" style="font-size:11px">${fr.source}</span>`;
+          else prev.innerHTML = `<span class="muted" style="font-size:11px">${fr.source}</span>`;
+        });
+      },
+      () => { $("#mvframes").disabled = false; });
+  };
   if ($("#mvgo")) $("#mvgo").onclick = () => {
-    const scenes = [...document.querySelectorAll(".mvscene")].map(r => ({
-      prompt: r.querySelector(".mvprompt").value.trim(),
-      seconds: parseInt(r.querySelector(".mvsecs").value, 10),
-      caption: r.querySelector(".mvcap").value.trim()
-    })).filter(s => s.prompt);
+    const scenes = mvCollect();
     if (!scenes.length){ $("#mvprogress").textContent = "Add at least one scene with a description."; return; }
     $("#mvgo").disabled = true; $("#mvresult").innerHTML = "";
     runJob("/api/movie", {
       scenes, transition:$("#mvtransition").value, quality:$("#mvqual").value, aspect:$("#mvaspect").value,
-      level:$("#mvlevel").value, motion:$("#mvmotion").value,
+      level:$("#mvlevel").value, motion:$("#mvmotion").value, characters:$("#mvchars").value.trim(), seed:mvSeed(),
       title:$("#mvtitle").value.trim(), subtitle:$("#mvsubtitle").value.trim(), end_text:$("#mvend").value.trim()
     }, $("#mvprogress"),
       r => {
