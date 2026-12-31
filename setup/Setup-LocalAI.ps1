@@ -407,7 +407,9 @@ Else
 End If
 '@
     Set-Content -Path (Join-Path $Root 'Local AI Studio.vbs') -Value $vbs -Encoding ASCII
-    Make-Shortcut 'Local AI Studio' (Join-Path $Root 'Local AI Studio.vbs') $Root '' $appIcon
+    # Launch the .vbs explicitly through wscript.exe (the windowless host) so a system
+    # that has .vbs associated with cscript can't pop a console window.
+    Make-Shortcut 'Local AI Studio' "$env:SystemRoot\System32\wscript.exe" $Root ('"' + (Join-Path $Root 'Local AI Studio.vbs') + '"') $appIcon
     Make-Shortcut 'Local AI Studio (menu)' (Join-Path $Root 'Local AI Studio.bat') $Root
     Make-Shortcut 'Chat with Local AI' (Join-Path $Root 'Chat with AI.bat') $Root
 }
