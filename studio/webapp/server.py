@@ -1517,18 +1517,10 @@ def main():
     url = f"http://{HOST}:{port}/"
     _log(f"serving at {url}")
 
-    # Quit automatically when the window is closed (no more heartbeat pings).
-    def watchdog():
-        time.sleep(45)  # generous grace for the first load on a slow laptop
-        while True:
-            time.sleep(5)
-            lp = LAST_PING[0]
-            # Only quit if the page loaded and pinged at least once, then stopped (window closed).
-            # If it never pinged (auto-open failed), keep serving so the app can be opened manually.
-            if show_browser and lp is not None and time.time() - lp > 60:
-                _log("window closed (no heartbeat for 60s); quitting")
-                os._exit(0)
-    threading.Thread(target=watchdog, daemon=True).start()
+    # The server keeps running quietly in the background (like Ollama/ComfyUI). It does
+    # NOT auto-quit on a missing heartbeat - that caused an open/close/reopen loop when
+    # the browser handed the window to an already-running Chrome. Clicking the icon again
+    # just reopens the window against this same server (single-instance guard above).
 
     print(f"Local AI Studio app running at {url}")
     if show_browser:
@@ -1559,10 +1551,16 @@ def _open_window(url):
             os.path.join(local, r"BraveSoftware\Brave-Browser\Application\brave.exe"),
             shutil.which("chrome"), shutil.which("msedge"), shutil.which("brave"),
         ]
+        # A dedicated profile dir forces a SEPARATE browser instance, so --app reliably
+        # opens its own window instead of handing the URL to an already-running Chrome
+        # (which made the launched process exit and the window never connect).
+        win_profile = os.path.join(local or str(Path.home()), "LocalAIStudioWindow")
         for exe in candidates:
             try:
                 if exe and Path(exe).exists():
-                    subprocess.Popen([exe, f"--app={url}", "--new-window"], creationflags=no_console)
+                    subprocess.Popen([exe, f"--app={url}", f"--user-data-dir={win_profile}",
+                                      "--no-first-run", "--no-default-browser-check"],
+                                     creationflags=no_console)
                     _log(f"opened app window with {Path(exe).name}")
                     return
             except Exception as e:
