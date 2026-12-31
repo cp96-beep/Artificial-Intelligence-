@@ -390,6 +390,11 @@ else {
     $appIcon = Join-Path $Root 'studio\webapp\app.ico'
     $vbs = @'
 ' Local AI Studio - launches the app window with no console, ever.
+' If this file was opened by cscript (console host), relaunch under wscript (no window) and exit.
+If InStr(LCase(WScript.FullName), "cscript") > 0 Then
+    CreateObject("WScript.Shell").Run "wscript.exe """ & WScript.ScriptFullName & """", 0, False
+    WScript.Quit
+End If
 Set fso = CreateObject("Scripting.FileSystemObject")
 root = fso.GetParentFolderName(WScript.ScriptFullName)
 Set sh = CreateObject("WScript.Shell")
