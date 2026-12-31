@@ -18,6 +18,25 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
+# On Windows, this app runs under pythonw (no console). Any child process that is a
+# console program (ffmpeg, nvidia-smi, ComfyUI, pip, git, a worker...) would otherwise
+# pop a blank terminal window. Patch subprocess.Popen once so EVERY child this process
+# spawns gets CREATE_NO_WINDOW - no stray terminals, from any module, ever.
+if sys.platform.startswith("win"):
+    import subprocess as _subprocess
+    _CREATE_NO_WINDOW = 0x08000000
+    _OrigPopen = _subprocess.Popen
+
+    class _NoWindowPopen(_OrigPopen):
+        def __init__(self, *args, **kwargs):
+            flags = kwargs.get("creationflags", 0)
+            # don't add it when a new console was explicitly requested
+            if not (flags & 0x00000010):  # CREATE_NEW_CONSOLE
+                kwargs["creationflags"] = flags | _CREATE_NO_WINDOW
+            super().__init__(*args, **kwargs)
+
+    _subprocess.Popen = _NoWindowPopen  # subprocess.run/call/check_output all go through this
+
 HERE = Path(__file__).resolve().parent
 STUDIO = HERE.parent
 sys.path.insert(0, str(STUDIO))
